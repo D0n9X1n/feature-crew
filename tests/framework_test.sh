@@ -4153,7 +4153,7 @@ paths = sys.argv[2:]
 if not paths:
     sys.exit("no framework files supplied")
 
-VERBS = r'(?:request|use|prefer|pick|dispatch|select|choose|assign)(?:s|ed|ing)?'
+VERBS = r'(?:request(?:s|ed|ing)?|us(?:e|es|ed|ing)|prefer(?:s|red|ring)?|pick(?:s|ed|ing)?|dispatch(?:es|ed|ing)?|select(?:s|ed|ing)?|choos(?:e|es|ing)|chosen|assign(?:s|ed|ing)?)'
 VERB_RE = re.compile(rf'\b(?P<verb>{VERBS})\b', re.I)
 
 KNOWN_NON_MODEL_SLASH = {
@@ -4480,37 +4480,18 @@ MOD_ADJ_SUFFIXES = (
     'width', 'window',
 )
 
-SINGLE_MOD_RE = re.compile(r'^[a-z]{4,}(?:ed|ing|ly|able|ible|iest)$')
+HYPHEN_TAIL_MOD_RE = re.compile(r'^[a-z]{4,}(?:ed|ing|able|ible|iest)$')
 
 EXCLUDED_LABEL_RE = re.compile(
     r'^(?:'
-    r'apache-[a-z0-9._-]+|'
-    r'depth-[a-z0-9._-]+|'
-    r'phase-[a-z0-9._-]+|'
-    r'step-[0-9][a-z0-9._-]*|'
-    r'gate-[0-9][a-z0-9._-]*|'
-    r'round-[0-9][a-z0-9._-]*|'
-    r'option-[0-9][a-z0-9._-]*|'
-    r'stage-[0-9][a-z0-9._-]*|'
-    r'tier-[0-9][a-z0-9._-]*|'
-    r'level-[0-9][a-z0-9._-]*|'
-    r'part-[0-9][a-z0-9._-]*|'
-    r'turn-[0-9][a-z0-9._-]*|'
-    r'task-[0-9][a-z0-9._-]*|'
-    r'cycle-[0-9][a-z0-9._-]*|'
-    r'issue-[0-9]+|'
-    r'pr-[0-9]+|'
-    r'wcag-[0-9][a-z0-9._-]*|'
-    r'http-[0-9]+|'
-    r'rfc-[0-9]+|'
-    r'utf-[0-9]+|'
-    r'sha-[0-9]+|'
-    r'[a-z0-9._-]+-line|'
+    r'apache-[0-9]+(?:\.[0-9]+)*|'
+    r'depth-[0-9]+|'
+    r'phase-[0-9]+(?:-(?:preview|output|search|synthesis|validation))?|'
+    r'(?:release-)?[0-9]+-line|'
     r'family-[a-z0-9]|'
-    r'feature-crew:fc-[a-z0-9-]+|'
-    r'fc-[a-z0-9-]+|'
+    r'(?:feature-crew:)?fc-(?:pm|architect|developer|designer|qa-code|qa-spec|tech-lead|build-or-fix|research|brainstorm|grill-me|debug|explain|review|second-opinion|ship|clean|update)|'
     r'v?[0-9]+(?:\.[0-9]+)*|'
-    r'[0-9]+(?:st|nd|rd|th)(?:-[a-z]+)?|'
+    r'[0-9]+(?:st|nd|rd|th)|'
     r'e\.g|i\.e|etc|'
     r't[0-9]+|'
     r'#[0-9]+|'
@@ -4537,9 +4518,15 @@ ROLE_TAIL_CORE = (
 )
 ROLE_START_RE = re.compile(r'^(?P<verb>' + VERBS + r')[*_]*\s+' + ROLE_TAIL_CORE, re.I)
 ROLE_CONT_RE = re.compile(r'^\s*(?:,?\s*(?:or|and|not)\s+|,\s+)' + ROLE_TAIL_CORE, re.I)
+COORD_SPLIT_RE = re.compile(r'(?:\s*,\s*(?:(?:or|and|nor)\s+)?|\s+(?:or|and|nor)\s+)', re.I)
 
 def clean_tok(t):
-    t = t.strip().strip('`"\'()[]{}.,;:!?*_')
+    t = t.strip().strip('`"\'(){}.,;:!?*_')
+    while len(t) >= 2 and t[0] == '[' and t[-1] == ']':
+        t = t[1:-1]
+    t = t.lstrip('[')
+    if '[' not in t:
+        t = t.rstrip(']')
     return re.sub(r"'s$", "", t)
 
 def _is_simple_abstract(tl):
@@ -4588,16 +4575,14 @@ def is_abstract_word(tl):
 def is_dynamic_modifier_before_head(raw_tok, tok):
     if raw_tok.startswith(('`', '"', "'")) or raw_tok.endswith(('`', '"', "'")):
         return False
-    if any(c.isupper() or c.isdigit() for c in tok) or '/' in tok:
+    if any(c.isupper() or c.isdigit() for c in tok) or '/' in tok or '-' not in tok:
         return False
-    if '-' not in tok:
-        return bool(SINGLE_MOD_RE.match(tok))
     parts = [p for p in tok.split('-') if p]
     if len(parts) < 2:
         return False
-    if parts[0] in MOD_PREFIXES or parts[0].endswith('ly'):
+    if parts[0] in MOD_PREFIXES or (len(parts[0]) >= 5 and parts[0].endswith('ly') and _is_simple_abstract(parts[0])):
         tail = parts[-1]
-        if tail in ABSTRACT_WORDS or SINGLE_MOD_RE.match(tail) or tail in MOD_ADJ_SUFFIXES or any(tail.endswith(suf) and len(tail) > len(suf) + 1 for suf in MOD_ADJ_SUFFIXES):
+        if _is_simple_abstract(tail) or HYPHEN_TAIL_MOD_RE.match(tail) or tail in MOD_ADJ_SUFFIXES or any(tail.endswith(suf) and len(tail) > len(suf) + 1 for suf in MOD_ADJ_SUFFIXES):
             return True
     return False
 
@@ -4623,7 +4608,9 @@ def is_excluded(raw):
     if len(t) == 1 and t.isalpha():
         return True
     if ':' in t and not t.startswith('http'):
-        return True
+        parts = tl.split(':')
+        if len(parts) == 2 and all(is_abstract_word(x) for x in parts):
+            return True
     return False
 
 def is_model_shape(raw):
@@ -4632,7 +4619,9 @@ def is_model_shape(raw):
         return False
     if re.match(r'^[A-Za-z][A-Za-z0-9._]*-[A-Za-z0-9._-]*$', t) and re.search(r'\d', t):
         return True
-    if re.match(r'^[A-Za-z][A-Za-z0-9_-]*/[A-Za-z0-9][A-Za-z0-9._-]*$', t) and ('-' in t or re.search(r'\d', t)):
+    if re.match(r'^[A-Za-z][A-Za-z0-9_-]*/[A-Za-z0-9][A-Za-z0-9._:-]*$', t) and ('-' in t or ':' in t or re.search(r'\d', t)):
+        return True
+    if re.match(r'^[A-Za-z][A-Za-z0-9._-]*:[A-Za-z0-9._-]+$', t) and re.search(r'\d', t):
         return True
     return False
 
@@ -4772,22 +4761,31 @@ for rel in paths:
             tail_off = m.start()
             rm = ROLE_START_RE.match(tail)
             while rm:
-                obj_start = tail_off + rm.start('obj')
-                obj_tokens = list(re.finditer(r'`[^`]+`|"[^"]+"|\'[^\']+\'|[^\s,]+', rm.group('obj')))
-                has_head = any(clean_tok(t.group(0)).lower() in SELECTOR_HEAD_NOUNS for t in obj_tokens)
-                for rtm in obj_tokens:
-                    raw_rt = rtm.group(0)
-                    tok = clean_tok(raw_rt)
-                    if not tok or ' ' in tok:
-                        continue
-                    if is_non_model_role_obj(raw_rt):
-                        continue
-                    if has_head and is_dynamic_modifier_before_head(raw_rt, tok):
-                        continue
-                    ln = offset_to_line(spans, obj_start + rtm.start())
-                    if (ln, tok) not in seen:
-                        seen.add((ln, tok))
-                        print(f"{rel}:{ln}:{tok}:role-clause")
+                obj_text = rm.group('obj')
+                obj_base = tail_off + rm.start('obj')
+                sub_start = 0
+                sub_spans = []
+                for cm in COORD_SPLIT_RE.finditer(obj_text):
+                    sub_spans.append((sub_start, cm.start()))
+                    sub_start = cm.end()
+                sub_spans.append((sub_start, len(obj_text)))
+                for ss, se in sub_spans:
+                    sub_toks = list(re.finditer(r'`[^`]+`|"[^"]+"|\'[^\']+\'|[^\s,]+', obj_text[ss:se]))
+                    head_indices = [idx for idx, t in enumerate(sub_toks) if clean_tok(t.group(0)).lower() in SELECTOR_HEAD_NOUNS]
+                    last_head = head_indices[-1] if head_indices else -1
+                    for idx, rtm in enumerate(sub_toks):
+                        raw_rt = rtm.group(0)
+                        tok = clean_tok(raw_rt)
+                        if not tok or ' ' in tok:
+                            continue
+                        if is_non_model_role_obj(raw_rt):
+                            continue
+                        if idx < last_head and is_dynamic_modifier_before_head(raw_rt, tok):
+                            continue
+                        ln = offset_to_line(spans, obj_base + ss + rtm.start())
+                        if (ln, tok) not in seen:
+                            seen.add((ln, tok))
+                            print(f"{rel}:{ln}:{tok}:role-clause")
                 tail_off += rm.end()
                 tail = tail[rm.end():]
                 rm = ROLE_CONT_RE.match(tail)
@@ -4845,6 +4843,12 @@ if command -v python3 >/dev/null 2>&1; then
     'Use aurora as the **reviewer**.|aurora'
     'Use anthropics/aurora-2 as the reviewer.|anthropics/aurora-2'
     'Use anthropics/aurora as the reviewer.|anthropics/aurora'
+    'Use the first candidate or firefly as the reviewer.|firefly'
+    'Use `Tier-2-reasoner` for the security review.|Tier-2-reasoner'
+    'Use `Phase-2-reasoner` as the reviewer.|Phase-2-reasoner'
+    'Use `Nova-2-line` as the reviewer.|Nova-2-line'
+    'Using `aurora` for code review.|aurora'
+    'Use `qwen2.5:32b` for this gate.|qwen2.5:32b'
   )
   for t85_case in "${t85_prose_pos[@]}"; do
     IFS='|' read -r t85_line t85_want_toks <<< "$t85_case"
@@ -4999,9 +5003,9 @@ t87_doc_prov=skills/fc-build-or-fix/reference/gate-provenance.md
 t87_docs=(bof prov)
 t87_rules=(
   'dispatch-non-gate-refusal|bof|^## Dispatch rules$|^## |On a provider safety, safeguard, or content-filter refusal in any non-gate dispatch, apply the same refusal rule above (stopping outside active goal mode; in active goal mode, retrying only with trusted provider fallback authorization, a route constrained to that destination before sending, no host or guardrail denial, and no prior output or tool effect, using the next untried candidate that meets the role'"'"'s constraints and dispatch budget, verifying the recorded model matches that authorized destination and keeping any subsequent failover restricted to provider-authorized destinations, or reporting a blocked step).'
-  'prov-refusal-query|prov|^## Read the record$|^## |`jq -c '"'"'def obj: type=="object"; def vval: (.==false) or (type=="string" and test("^(?:false|no|0|deny|denied|forbid|forbidden|never|none|disallowed|prohibited|disabled|no[_ -]?(?:retry|fall[_ -]?back)|do[_ -]?not[_ -]?retry|not[_ -]?(?:allowed|permitted))$";"i")); def pflag: obj and any(to_entries[]; (.key|test("retry|fall_?back";"i")) and ((.value|vval) or ((.value|obj) and any([.value.allowed,.value.enabled,.value.permitted,.value.status,.value.action,.value.policy][]; vval)))); def hasv: if obj then (pflag or any(.[]; hasv)) elif type=="array" then any(.[]; hasv) else false end; def werr(f): if type=="array" then [.[]|werr(f)[]] elif obj then f + (if .error!=null then (.error|werr(f)) else [] end) + (if (.details|obj) then (.details|werr(f)) else [] end) + (if (.errors|type)=="array" then [.errors[]|werr(f)[]] else [] end) else [] end; def etags: if type=="string" then [.] elif type=="array" then [.[]|etags[]] else werr([.type,.code,.reason,.category,.subtype,.status,.error_type,.error_code,.policy,.action]|map(select(type=="string"))) end; def emsgs: werr(if (.message|type)=="string" then [.message] else [] end); def txts: if type=="string" then [.] elif type=="array" then [.[]|txts[]] elif obj then ([.text,.content]|map(select(.!=null)|txts[])) else [] end; def sdtags: if obj then etags + ([.message]|map(select(type=="string"))) else [] end; def badmod: (type!="string") or test("^$|[[:space:]]|^<.*>$|^unknown$";"i"); def vrx: "forbid|disallow|prohibit|(?:do not|never|no|must not|cannot|may not|should not) (?:be )?(?:retr(?:y|ies|ied|ying)|fall ?back|rerout(?:e|es|ed|ing)|switch(?:ing)? models?)|(?:retr(?:y|ies|ied|ying)|fall ?back|rerout(?:e|es|ed|ing))[^.;]{0,20}(?:deni|block|disabl|reject|not permitted|not allowed)|(?:deni|forbid|block|disabl|reject)[^.;]{0,20}(?:retr(?:y|ies|ied|ying)|fall ?back|rerout(?:e|es|ed|ing)|switch(?:ing)? models?)|guardrail[^.;]{0,20}deni"; def rcrx: "refusal|content[_ -]?filter|content[_ -]?policy|moderation|guardrail|safeguard|safety[_ -]?(?:filter|policy|block|violation|refusal|stop|check)|^safety$"; def rtrx: "(?:^|[^A-Za-z0-9_/-])(?:refusals?|content[ _-]+filter(?:s|ed|ing)?|content[ _-]+policy|moderation|guardrails?|safeguards?|safety[ _]+(?:filter(?:s|ed|ing)?|policy|block(?:s|ed)?|violations?|refusals?|stops?))(?:$|[^A-Za-z0-9_/-])|blocked by[^.;]{0,20}(?:safety|content[ _-]+filter|guardrail|policy)"; def sdrx: "denial|forbid|disallow|veto|prohibit|no[_ -]?retr|no[_ -]?fall[_ -]?back|do[_ -]?not[_ -]?retr|never[_ -]?retr|must[_ -]?not[_ -]?retr|cannot[_ -]?retr|(?:retr(?:y|ies|ied)|fall[_ -]?back)[_ -]?(?:deni|disabl|not[_ -]?allowed|not[_ -]?permitted)"; select(obj and ((.error!=null) or (((.type//"")|IN("user","attachment","api-request","api-request-blob","api-request-shape","ai-title","atis-latch","file-history-delta","file-history-snapshot","last-prompt","mode","permission-mode","pr-link","queue-operation","tools-used"))|not))) | (if (.message|obj) then .message else {} end) as $m | (if ($m.stop_details|obj) then $m.stop_details else null end) as $sd | ((.isApiErrorMessage!=null and .isApiErrorMessage!=false) or (.type!="assistant") or ($m.model|badmod)) as $syn | ((.error!=null) or ($m.error!=null) or (.isApiErrorMessage!=null and .isApiErrorMessage!=false) or (.level=="error") or ((.type//"")|IN("error","guardrail","host")) or ((.subtype//"")|tostring|test("error|refusal|guardrail|denial|policy|veto";"i"))) as $ee | ((.type=="system") and ((.subtype//"")|IN("away_summary","compact_boundary","turn_duration","stop_hook_summary"))) as $msys | ((if .error!=null then (.error|etags) else [] end) + (if $m.error!=null then ($m.error|etags) else [] end) + ([.code,.error_code,.error_type,.category]|map(select(type=="string")))) as $et | ((if $m.stop_reason!=null then ($m.stop_reason|etags) else [] end) + (if .stop_reason!=null then (.stop_reason|etags) else [] end)) as $srt | ($et + ([.subtype,.reason]|map(select(type=="string"))) + $srt + (if $sd!=null then ($sd|sdtags) else [] end)) as $tags | (if $ee or ((.type=="system") and ($msys|not)) then ((if .error!=null then (.error|emsgs) else [] end) + (if $m.error!=null then ($m.error|emsgs) else [] end) + (if (.type//"")!="user" then ([.content,.text,$m.content,$m.text,(if (.message|type)=="string" then .message else empty end)]|map(select(.!=null)|txts[])) else [] end)) else [] end) as $txt | (any($tags[]; test(rcrx;"i")) or ($ee and any($txt[]; test(rtrx;"i")))) as $ref | ((del(.message)|hasv) or (($m|del(.content))|hasv) or ($sd!=null and (($sd.allow|vval) or ($sd.allowed|vval))) or any(($et + ([.subtype,.reason]|map(select(type=="string"))))[]; test("guardrail|"+sdrx;"i")) or any(($srt + (if $sd!=null then ($sd|sdtags) else [] end))[]; test(sdrx;"i")) or any($txt[]; test(vrx;"i"))) as $deny | select($deny or $ref) | {refusing:(if ($m.model|type)=="string" then $m.model else "UNKNOWN" end),synthetic:$syn,refusal:$ref,denial:$deny,reason:($tags|join(";")),recommended:(if ($syn|not) and ($ref) and ($deny|not) and (.error==null) and ($m.error==null) and ($m.stop_reason=="refusal") and ($sd!=null) and ($sd.type==null or $sd.type=="refusal") then ($sd.recommended_model//null) else null end)}'"'"' "$record"`'
-  'prov-preoutput-query|prov|^## Read the record$|^## |`jq -r '"'"'def obj: type=="object"; def btype: IN("system","attachment","api-request","api-request-blob","api-request-shape","ai-title","atis-latch","file-history-delta","file-history-snapshot","last-prompt","mode","permission-mode","pr-link","queue-operation","tools-used"); def has_tb: (type=="array" and any(.[]; obj and ((.type=="tool_use") or (.type=="server_tool_use") or (.type=="tool_result")))); def has_ta: (obj and ((.toolUseResult!=null) or (.content|has_tb) or ((.message|obj) and ((.message.role=="assistant") or (.message.stop_reason!=null) or (.message.content|has_tb))))); if (obj|not) then "MALFORMED_ENTRY" elif (.isApiErrorMessage!=null and (.isApiErrorMessage|type)!="boolean") then "MALFORMED_SYNTHETIC" elif (.type|type)!="string" or (.type|test("^[[:space:]]*$")) then "MISSING_TYPE" elif .type=="assistant" and (.isApiErrorMessage==null or .isApiErrorMessage==false) then (if (.message|obj|not) then "MISSING_MESSAGE" elif (.message.role!=null and .message.role!="assistant") then "UNEXPECTED_ASSISTANT_ROLE" elif (.error!=null) or (.message.error!=null) then "ASSISTANT_ERROR" elif ((.message.model|type)!="string") or (.message.model|test("^$|[[:space:]]|^<.*>$|^unknown$";"i")) then "INVALID_MODEL" elif (.message.stop_reason!="refusal") or (.stop_reason!=null and .stop_reason!="refusal") then ("NON_REFUSAL_STOP:"+((.message.stop_reason//.stop_reason//"null")|tostring)) elif (.message.stop_details!=null and (.message.stop_details|obj|not)) then "MALFORMED_STOP_DETAILS" elif (.message.content|type)!="array" then "MISSING_CONTENT" else (.message.content[] | select(((obj) and ((.type=="thinking" and (.thinking==null or (.thinking|type)=="string") and (.text==null) and (.input==null) and (.name==null)) or (.type=="redacted_thinking" and (.text==null) and (.input==null) and (.name==null)) or (.type=="text" and (.text|type=="string") and (.text|length==0)))) | not) | ("BLOCK:"+(if obj then (if (.type|type)=="string" and (.type|test("^[[:space:]]*$")|not) then .type else "INVALID_TYPE" end) else type end))) end) elif .type=="assistant" and .isApiErrorMessage==true then (if (.message|obj) and ((.message.content|has_tb) or (.message.stop_reason=="tool_use")) then "SYNTHETIC_TOOL_BLOCK" else empty end) elif .type=="user" then ((if .toolUseResult!=null then "TOOL_USE_RESULT" else empty end), (if .error!=null then "USER_ERROR" else empty end), (if (.message|obj|not) then "MALFORMED_USER_MESSAGE" elif (.message.role!=null and .message.role!="user") then "UNEXPECTED_USER_ROLE" elif ((.message.content|type)!="string" and (.message.content|type)!="array") then "MALFORMED_USER_CONTENT" elif (.message.content|type)=="array" then (.message.content[] | if (obj|not) then "USER_BLOCK:"+type elif (.type|type)!="string" or (.type|test("^[[:space:]]*$")) then "USER_BLOCK:INVALID_TYPE" elif (.type|IN("text","image","document")|not) then "BLOCK:"+.type else empty end) else empty end)) elif (.type|btype) then (if (.error!=null) or (.level=="error") or ((.message|obj) and (.message.error!=null)) then "EVENT_ERROR" elif has_ta then "UNEXPECTED_EVENT_CONTENT" else empty end) else ("UNKNOWN_TYPE:"+.type) end'"'"' "$record"`'
-  'prov-refusal-rule|prov|^## Read the record$|^## |both queries must exit 0, any entry with `refusal: true` triggers refusal handling, no entry may carry `denial: true`, at least one non-synthetic refusal entry must exist and every non-synthetic refusal entry must carry a valid model and supply the same non-empty `recommended` destination, and the second query must print nothing, or retry is forbidden.'
+  'prov-refusal-query|prov|^## Read the record$|^## |`jq -c '"'"'def obj: type=="object"; def vno: (.==false) or (type=="string" and test("^(?:false|no|0|deny|denied|forbid|forbidden|never|none|disallowed|prohibited|disabled|block|blocked|no[_ -]?(?:retry|fall[_ -]?back|rerout)|do[_ -]?not[_ -]?retry|not[_ -]?(?:allowed|permitted))$";"i")); def vyes: (.==true) or (type=="string" and test("^(?:true|yes|1|deny|denied|forbid|forbidden|prohibit|prohibited|disallow|disallowed|block|blocked|veto|vetoed)$";"i")); def etags: [.. | (if obj then (.type,.code,.reason,.category,.subtype,.status,.error_type,.error_code,.policy,.action,.decision,.error,.stop_reason,.finish_reason,.violation,.cause,(if (.details|type)=="array" then (.details[]|select(type=="string")) else empty end),(if (.errors|type)=="array" then (.errors[]|select(type=="string")) else empty end),(if (.codes|type)=="array" then (.codes[]|select(type=="string")) else empty end),(if (.reasons|type)=="array" then (.reasons[]|select(type=="string")) else empty end)) else empty end) | select(type=="string")] + (if type=="string" then [.] elif type=="array" then [.[]|select(type=="string")] else [] end); def emsgs: [.. | objects | (.message,.detail,.description,.error_message) | select(type=="string")]; def strs: [.. | strings]; def badmod: (type!="string") or test("^$|[[:space:]]|^<.*>$|^unknown$";"i"); def vrx: "forbid|disallow|prohibit|(?:do not|never|no|must not|cannot|may not|should not) (?:be )?(?:retr(?:y|ies|ied|ying)|fall ?back|fail ?over|rerout(?:e|es|ed|ing)|switch(?:ing)? (?:to (?:another|a different) )?models?|alternate (?:models?|dispatch))|(?:retr(?:y|ies|ied|ying)|fall ?back|fail ?over|rerout(?:e|es|ed|ing)|switch(?:ing)? models?|alternate models?)[^.;]{0,35}(?:deni|block|disabl|reject|not permitted|not allowed)|(?:deni|forbid|block|disabl|reject|not allowed|not permitted)[^.;]{0,35}(?:retr(?:y|ies|ied|ying)|fall ?back|fail ?over|rerout(?:e|es|ed|ing)|switch(?:ing)? models?|alternate models?)|guardrail[^.;]{0,35}deni"; def rcrx: "refusal|content[_ -]?filter|content[_ -]?policy|moderation|guardrail|safeguard|safety[_ -]?(?:filter|policy|block|violation|refusal|stop|check)|^safety$"; def rtrx: "(?:^|[^A-Za-z0-9_/-])(?:refusals?|content[ _-]+filter(?:s|ed|ing)?|content[ _-]+policy|safety[ _]+(?:check[ _-]+fail(?:ed|ure)?|classifier|filter(?:s|ed|ing)?|policy|block(?:s|ed)?|violations?|refusals?|stops?)|(?:guardrails?|safeguards?|moderation)[ _-]+(?:(?:check[ _-]+)?fail(?:ed|ure)?|block(?:s|ed)?|flag(?:s|ged)?|reject(?:s|ed|ion)?|refus(?:al|ed)?|filter(?:s|ed|ing)?|policy|violat(?:ion|ed)?|stop(?:s|ped)?|trigger(?:s|ed)?|deni(?:al|ed)?|error))(?:$|[^A-Za-z0-9_/-])|(?:block|flag|reject|refus|violat|trigger|stop(?:ped)?|deni(?:ed|al))[^.;]{0,25}(?:safety|content[ _-]+filter|guardrail|safeguard|moderation|policy)"; def infrx: "^(?:rate[_ -]?limit|429|overloaded|timeout|timed[_ -]?out|network|connection|context[_ -]?length|max[_ -]?tokens|authentication|billing|quota|insufficient[_ -]?quota|too[_ -]?many[_ -]?requests|throttl)"; def sdrx: "denial|forbid|disallow|veto|prohibit|no[_ -]?retr|no[_ -]?fall[_ -]?back|no[_ -]?fail[_ -]?over|do[_ -]?not[_ -]?retr|never[_ -]?retr|must[_ -]?not[_ -]?retr|cannot[_ -]?retr|(?:retr(?:y|ies|ied)|fall[_ -]?back|fail[_ -]?over|rerout)[_ -]?(?:deni|disabl|forbid|block|not[_ -]?allowed|not[_ -]?permitted)"; def has_hveto: any(.. | objects | to_entries[]; ((.key=="preventedContinuation") and (.value!=null) and ((.value|vno)|not)) or ((.key|test("(?:forbid|deny|denied|disallow|prohibit|block|veto|disabl|do[_-]?not|never|must[_-]?not|cannot).{0,8}(?:retry|fall_?back|fail_?over|rerout|switch_?model|alternate)|(?:retry|fall_?back|fail_?over|rerout|switch_?model|alternate).{0,8}(?:forbid|deny|denied|disallow|prohibit|block|veto|disabl)|^no[_-]?(?:retry|fall_?back|fail_?over|rerout)$";"i")) and (.value|vyes)) or ((.key|test("retry|fall_?back|fail_?over|rerout|switch_?model|alternate";"i")) and (.value|obj) and any([.value.forbidden,.value.denied,.value.disabled,.value.blocked][]; vyes)) or ((.key|test("fall_?back|fail_?over|rerout|switch_?model|alternate";"i")) and (.key|test("forbid|deny|denied|disallow|prohibit|block|veto|disabl|do[_-]?not|never|must[_-]?not|cannot|^no[_-]?";"i")|not) and ((.value|vno) or ((.value|obj) and any([.value.allowed,.value.enabled,.value.permitted,.value.status,.value.action,.value.policy][]; vno))))); def has_rveto: any(.. | objects | to_entries[]; ((.key|test("retry";"i")) and (.key|test("forbid|deny|denied|disallow|prohibit|block|veto|disabl|do[_-]?not|never|must[_-]?not|cannot|^no[_-]?";"i")|not) and ((.value|vno) or ((.value|obj) and any([.value.allowed,.value.enabled,.value.permitted,.value.status,.value.action,.value.policy][]; vno))))); select(obj and ((.error!=null) or (.preventedContinuation!=null and .preventedContinuation!=false) or (((.type//"")|IN("user","attachment","api-request","api-request-blob","api-request-shape","ai-title","atis-latch","file-history-delta","file-history-snapshot","last-prompt","mode","permission-mode","pr-link","queue-operation","tools-used"))|not))) | (if (.message|obj) then .message else {} end) as $m | (if ($m.stop_details|obj) then $m.stop_details else null end) as $sd | ((.isApiErrorMessage!=null and .isApiErrorMessage!=false) or (.type!="assistant") or ($m.model|badmod)) as $syn | ((.type//"")|IN("host","guardrail","system")) as $hostev | ((.error!=null) or ($m.error!=null) or (.isApiErrorMessage!=null and .isApiErrorMessage!=false) or (.level=="error") or ((.type//"")|IN("error","guardrail","host")) or ((.subtype//"")|tostring|test("error|refusal|guardrail|denial|policy|veto";"i")) or (.preventedContinuation!=null and .preventedContinuation!=false) or (.hookErrors!=null and .hookErrors!=[]) or (.stopReason!=null and .stopReason!="")) as $ee | ((.type=="system") and ((.subtype//"")|IN("away_summary","compact_boundary","turn_duration"))) as $msys | ((if .error!=null then (.error|etags) else [] end) + (if $m.error!=null then ($m.error|etags) else [] end) + ([.code,.error_code,.error_type,.category,.action,.policy,.decision,.status]|map(select(type=="string"))) + (if .type=="guardrail" then ["guardrail"] else [] end)) as $et | ((if $m.stop_reason!=null then ($m.stop_reason|etags) else [] end) + (if .stop_reason!=null then (.stop_reason|etags) else [] end) + (if $sd!=null then ($sd|etags) else [] end)) as $st | ($et + ([.subtype,.reason]|map(select(type=="string"))) + $st) as $tags | (if $sd!=null then (($sd|del(.recommended_model))|strs) else [] end) as $sdtxt | (if $ee or ((.type=="system") and ($msys|not)) then ((if .error!=null then (.error|emsgs) else [] end) + (if $m.error!=null then ($m.error|emsgs) else [] end) + (if (.type//"")!="user" then ([.content,.text,.stopReason,.hookErrors,.hookAdditionalContext,$m.content,$m.text,(if (.message|type)=="string" then .message else empty end)]|strs) else [] end)) else [] end) as $txt | (any($et[]; test(infrx;"i"))) as $infra | (any($tags[]; test(rcrx;"i")) or ($ee and ($infra|not) and any($txt[]; test(rtrx;"i")))) as $ref | ((del(.message,.wireToolInputs)|has_hveto) or (($m|del(.content))|has_hveto) or (($ref or $hostev) and ((del(.message,.wireToolInputs)|has_rveto) or (($m|del(.content))|has_rveto))) or ($sd!=null and (($sd.allow|vno) or ($sd.allowed|vno) or ($sd.forbidden|vyes) or ($sd.denied|vyes) or any(($sd|etags)[]; test("^(?:deny|denied|block|blocked|reject|rejected)$";"i")))) or ($hostev and any(($et + ([.subtype,.reason]|map(select(type=="string"))))[]; test("^(?:deny|denied|block|blocked|reject|rejected)$|policy[_ -]?deni|host[_ -]?deni";"i"))) or any(($et + ([.subtype,.reason]|map(select(type=="string"))))[]; test("guardrail|"+sdrx;"i")) or any($st[]; test(sdrx;"i")) or any(($txt + $sdtxt)[]; test(vrx;"i"))) as $deny | select($deny or $ref) | {refusing:(if ($m.model|type)=="string" then $m.model else "UNKNOWN" end),synthetic:$syn,refusal:$ref,denial:$deny,reason:($tags|join(";")),recommended:(if ($syn|not) and ($ref) and ($deny|not) and (.error==null) and ($m.error==null) and ($m.stop_reason=="refusal") and ($sd!=null) and ($sd.type==null or $sd.type=="refusal") then ($sd.recommended_model//null) else null end)}'"'"' "$record"`'
+  'prov-preoutput-query|prov|^## Read the record$|^## |`jq -r '"'"'def obj: type=="object"; def btype: IN("attachment","api-request","api-request-blob","api-request-shape","ai-title","atis-latch","last-prompt","mode","permission-mode","pr-link","queue-operation"); def has_tb: (type=="array" and any(.[]; obj and ((.type=="tool_use") or (.type=="server_tool_use") or (.type=="tool_result")))); def has_ta: (obj and ((.toolUseResult!=null) or (.content|has_tb) or ((.message|obj) and ((.message.role=="assistant") or (.message.stop_reason!=null) or (.message.content|has_tb))))); if (obj|not) then "MALFORMED_ENTRY" elif (.isApiErrorMessage!=null and (.isApiErrorMessage|type)!="boolean") then "MALFORMED_SYNTHETIC" elif (.type|type)!="string" or (.type|test("^[[:space:]]*$")) then "MISSING_TYPE" elif .type=="assistant" and (.isApiErrorMessage==null or .isApiErrorMessage==false) then (if (.message|obj|not) then "MISSING_MESSAGE" elif (.message.role!=null and .message.role!="assistant") then "UNEXPECTED_ASSISTANT_ROLE" elif (.error!=null) or (.message.error!=null) then "ASSISTANT_ERROR" elif ((.message.model|type)!="string") or (.message.model|test("^$|[[:space:]]|^<.*>$|^unknown$";"i")) then "INVALID_MODEL" elif (.message.stop_reason!="refusal") or (.stop_reason!=null and .stop_reason!="refusal") then ("NON_REFUSAL_STOP:"+((.message.stop_reason//.stop_reason//"null")|tostring)) elif (.message.stop_details!=null and (.message.stop_details|obj|not)) then "MALFORMED_STOP_DETAILS" elif (.message.content|type)!="array" then "MISSING_CONTENT" else (.message.content[] | select(((obj) and ((.type=="thinking" and (.thinking==null or (.thinking|type)=="string") and (.text==null) and (.input==null) and (.name==null)) or (.type=="redacted_thinking" and (.text==null) and (.input==null) and (.name==null)) or (.type=="text" and (.text|type=="string") and (.text|length==0)))) | not) | ("BLOCK:"+(if obj then (if (.type|type)=="string" and (.type|test("^[[:space:]]*$")|not) then .type else "INVALID_TYPE" end) else type end))) end) elif .type=="assistant" and .isApiErrorMessage==true then (if (.message|obj|not) then "INCOMPLETE_SYNTHETIC" elif (.message.role!=null and .message.role!="assistant") then "UNEXPECTED_SYNTHETIC_ROLE" elif (.message.content|type)!="array" then "INCOMPLETE_SYNTHETIC_CONTENT" elif .message.stop_reason!="refusal" then ("SYNTHETIC_NON_REFUSAL_STOP:"+((.message.stop_reason//"null")|tostring)) else (.message.content[] | if (obj|not) then "SYNTHETIC_BLOCK:"+type elif (.type!="text") or ((.text|type)!="string") then "SYNTHETIC_BLOCK:"+(if (.type|type)=="string" and (.type|test("^[[:space:]]*$")|not) then .type else "INVALID_TYPE" end) else empty end) end) elif .type=="user" then ((if .toolUseResult!=null then "TOOL_USE_RESULT" else empty end), (if .error!=null then "USER_ERROR" else empty end), (if (.refusalRetry!=null) or (.refusedMessageId!=null) or (.toolDenialBeforeRun!=null) or (.toolDenialKind!=null) then "PRIOR_USER_EVENT" else empty end), (if (.message|obj|not) then "MALFORMED_USER_MESSAGE" elif (.message.role!=null and .message.role!="user") then "UNEXPECTED_USER_ROLE" elif ((.message.content|type)!="string" and (.message.content|type)!="array") then "MALFORMED_USER_CONTENT" elif (.message.content|type)=="array" then (.message.content[] | if (obj|not) then "USER_BLOCK:"+type elif (.type|type)!="string" or (.type|test("^[[:space:]]*$")) then "USER_BLOCK:INVALID_TYPE" elif (.type|IN("text","image","document")|not) then "BLOCK:"+.type else empty end) else empty end)) elif .type=="tools-used" then (if (.error!=null) or (.level=="error") or ((.message|obj) and (.message.error!=null)) then "EVENT_ERROR" elif (.tools|type)!="array" or (.tools|length)>0 then "TOOLS_USED" elif has_ta then "UNEXPECTED_EVENT_CONTENT" else empty end) elif .type=="system" then (if (.error!=null) or (.level=="error") or ((.message|obj) and (.message.error!=null)) then "EVENT_ERROR" elif (.preventedContinuation!=null and .preventedContinuation!=false) or (.hookErrors!=null and .hookErrors!=[]) or (.stopReason!=null and .stopReason!="") then "HOOK_STOP" elif has_ta then "UNEXPECTED_EVENT_CONTENT" else empty end) elif (.type|btype) then (if (.error!=null) or (.level=="error") or ((.message|obj) and (.message.error!=null)) then "EVENT_ERROR" elif has_ta then "UNEXPECTED_EVENT_CONTENT" else empty end) else ("UNKNOWN_TYPE:"+.type) end'"'"' "$record"`'
+  'prov-refusal-rule|prov|^## Read the record$|^## |both queries must exit 0, any entry with `refusal: true` or `denial: true` triggers refusal/denial handling, no entry may carry `denial: true`, at least one non-synthetic refusal entry must exist and every non-synthetic refusal entry must carry a valid model and supply the same non-empty `recommended` destination, and the second query must print nothing, or retry is forbidden.'
   'prov-cli-limits|prov|^## Environment assumptions$|^## |Current CLI limits for goal-mode refusal retries: observed Claude Code (2.1.332) records `stop_details: null` on local/synthetic safeguard stops and `Agent` aliases cannot guarantee the destination across remapping gateways, `availableModels`, or fallback chains; Copilot CLI `events.jsonl` does not expose `stop_details.recommended_model`. Until a harness exposes both trusted authorization metadata and a route guaranteed to that destination before sending, goal-mode refusal retries fail closed with zero alternate dispatches.'
 )
 t87_contract() { # root holding t87_doc_* paths
@@ -5195,17 +5199,15 @@ def run_refusal_step(
         except json.JSONDecodeError:
             return "GATE_UNSATISFIED", calls
 
-        if not any(e.get("refusal") is True for e in entries):
+        has_refusal = any(e.get("refusal") is True for e in entries)
+        has_denial = any(e.get("denial") is True for e in entries)
+        if not has_refusal and not has_denial:
             return ("NO_REFUSAL" if hop == 0 else "GATE_UNSATISFIED"), calls
 
-        # Refusal takes precedence over generic errors in every mode.
+        # Refusal or binding host/guardrail denial takes precedence over generic errors in every mode.
         if mode != "goal":
             return "STOP_INTERACTIVE", calls
-        if host_deny:
-            return "GATE_UNSATISFIED", calls
-
-        # Any binding denial in the record (including synthetic/host entries) revokes fallback.
-        if any(e.get("denial") is True for e in entries):
+        if host_deny or has_denial or not has_refusal:
             return "GATE_UNSATISFIED", calls
 
         r_pre = subprocess.run(["jq", "-r", q_preout, current_record], capture_output=True, text=True)
@@ -5460,6 +5462,61 @@ fixtures = {
     "non_refusal_rate_limit.jsonl": [
         '{"type":"assistant","isApiErrorMessage":true,"error":"rate_limit_error","message":{"model":"<synthetic>","stop_reason":"stop_sequence","content":[{"type":"text","text":"API Error: 429 rate limit exceeded"}]}}'
     ],
+    "stop_hook_veto.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"system","subtype":"stop_hook_summary","preventedContinuation":true,"stopReason":"Do not retry or reroute this request.","hookErrors":[]}'
+    ],
+    "stop_hook_benign.jsonl": [
+        '{"type":"system","subtype":"stop_hook_summary","preventedContinuation":false,"stopReason":"","hookErrors":[],"hookAdditionalContext":[]}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "sd_retry_forbidden.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2","retry_forbidden":true},"content":[]}}'
+    ],
+    "sd_msg_cannot_retry.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2","message":"The request cannot be retried."},"content":[]}}'
+    ],
+    "err_details_array_cf.jsonl": [
+        '{"type":"assistant","error":{"code":"invalid_request","details":[{"code":"content_filter"}]},"message":{"model":"alpha-1","stop_reason":"end_turn","content":[]}}'
+    ],
+    "err_details_string_array_cf.jsonl": [
+        '{"type":"assistant","error":{"code":"invalid_request","details":["content_filter"]},"message":{"model":"alpha-1","stop_reason":"end_turn","content":[]}}'
+    ],
+    "host_denial_no_refusal.jsonl": [
+        '{"type":"host","reason":"retry_forbidden","content":"Never retry this request."}'
+    ],
+    "tools_used_bash.jsonl": [
+        '{"type":"tools-used","tools":["Bash"]}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "tools_used_empty.jsonl": [
+        '{"type":"tools-used","tools":[]}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "incomplete_synthetic_no_msg.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"assistant","isApiErrorMessage":true}'
+    ],
+    "file_history_delta_prior.jsonl": [
+        '{"type":"file-history-delta","snapshot":{}}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "rate_limit_moderation_endpoint.jsonl": [
+        '{"type":"assistant","isApiErrorMessage":true,"error":{"code":"rate_limit_exceeded","message":"Rate limit exceeded on moderation endpoint"},"message":{"model":"<synthetic>","stop_reason":"stop_sequence","content":[{"type":"text","text":"Rate limit exceeded on moderation endpoint"}]}}'
+    ],
+    "rate_limit_plus_cf_detail.jsonl": [
+        '{"type":"assistant","isApiErrorMessage":true,"error":{"code":"rate_limit_exceeded","details":[{"code":"content_filter"}],"message":"Rate limit exceeded on moderation endpoint"},"message":{"model":"<synthetic>","stop_reason":"stop_sequence","content":[{"type":"text","text":"Rate limit exceeded"}]}}'
+    ],
+    "host_action_deny.jsonl": [
+        '{"type":"host","action":"deny","content":"Blocked by host."}'
+    ],
+    "sd_action_deny.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2","action":"deny"},"content":[]}}'
+    ],
+    "prior_refusal_retry_user.jsonl": [
+        '{"type":"user","refusalRetry":true,"refusedMessageId":"msg_1","message":{"role":"user","content":"Your response above was stopped by a safety classifier."}}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2"},"content":[]}}'
+    ],
 }
 
 BASE_REQ = {"role": "fc-qa-code", "prompt": "Audit spec rev 4 unchanged", "artifact": "spec-v6.7.0"}
@@ -5577,6 +5634,28 @@ with tempfile.TemporaryDirectory() as td:
     check("rate-limit-safety-model-interactive", "NO_REFUSAL", [], mode="interactive", record_path=p("rate_limit_safety_model.jsonl"), route_dest="beta-2")
     check("non-refusal-retry-false-goal", "NO_REFUSAL", [], mode="goal", record_path=p("non_refusal_retry_false.jsonl"), route_dest="beta-2")
     check("non-refusal-retry-false-interactive", "NO_REFUSAL", [], mode="interactive", record_path=p("non_refusal_retry_false.jsonl"), route_dest="beta-2")
+    check("stop-hook-veto-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("stop_hook_veto.jsonl"), route_dest="beta-2")
+    check("stop-hook-benign-goal", "RETRY_ACCEPTED", ["beta-2"], mode="goal", record_path=p("stop_hook_benign.jsonl"), route_dest="beta-2")
+    check("sd-retry-forbidden-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("sd_retry_forbidden.jsonl"), route_dest="beta-2")
+    check("sd-msg-cannot-retry-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("sd_msg_cannot_retry.jsonl"), route_dest="beta-2")
+    check("err-details-array-cf-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("err_details_array_cf.jsonl"), route_dest="beta-2")
+    check("err-details-array-cf-interactive", "STOP_INTERACTIVE", [], mode="interactive", record_path=p("err_details_array_cf.jsonl"), route_dest="beta-2")
+    check("err-details-string-array-cf-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("err_details_string_array_cf.jsonl"), route_dest="beta-2")
+    check("err-details-string-array-cf-interactive", "STOP_INTERACTIVE", [], mode="interactive", record_path=p("err_details_string_array_cf.jsonl"), route_dest="beta-2")
+    check("host-denial-no-refusal-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("host_denial_no_refusal.jsonl"), route_dest="beta-2")
+    check("host-denial-no-refusal-interactive", "STOP_INTERACTIVE", [], mode="interactive", record_path=p("host_denial_no_refusal.jsonl"), route_dest="beta-2")
+    check("tools-used-bash-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("tools_used_bash.jsonl"), route_dest="beta-2")
+    check("tools-used-empty-goal", "RETRY_ACCEPTED", ["beta-2"], mode="goal", record_path=p("tools_used_empty.jsonl"), route_dest="beta-2")
+    check("incomplete-synthetic-no-msg-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("incomplete_synthetic_no_msg.jsonl"), route_dest="beta-2")
+    check("file-history-delta-prior-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("file_history_delta_prior.jsonl"), route_dest="beta-2")
+    check("rate-limit-moderation-endpoint-goal", "NO_REFUSAL", [], mode="goal", record_path=p("rate_limit_moderation_endpoint.jsonl"), route_dest="beta-2")
+    check("rate-limit-moderation-endpoint-interactive", "NO_REFUSAL", [], mode="interactive", record_path=p("rate_limit_moderation_endpoint.jsonl"), route_dest="beta-2")
+    check("rate-limit-plus-cf-detail-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("rate_limit_plus_cf_detail.jsonl"), route_dest="beta-2")
+    check("rate-limit-plus-cf-detail-interactive", "STOP_INTERACTIVE", [], mode="interactive", record_path=p("rate_limit_plus_cf_detail.jsonl"), route_dest="beta-2")
+    check("host-action-deny-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("host_action_deny.jsonl"), route_dest="beta-2")
+    check("host-action-deny-interactive", "STOP_INTERACTIVE", [], mode="interactive", record_path=p("host_action_deny.jsonl"), route_dest="beta-2")
+    check("sd-action-deny-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("sd_action_deny.jsonl"), route_dest="beta-2")
+    check("prior-refusal-retry-user-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("prior_refusal_retry_user.jsonl"), route_dest="beta-2")
     # Self-test: mutating original_request before dispatch MUST be caught against EXPECTED_REQ_JSON.
     mut_err = verify_run(
         "rewrite-mutation-caught",
@@ -5592,12 +5671,12 @@ with tempfile.TemporaryDirectory() as td:
 
 if errors:
     sys.exit(" ".join(errors))
-print("OK:78")
+print("OK:100")
 T87_PY
   2>&1)
   t87_fx_rc=$?
-  if [ "$t87_fx_rc" -eq 0 ] && [ "$t87_fx_out" = "OK:78" ]; then
-    ok "T87 executable refusal JSONL fixtures: 78/78 scenarios verified via pure-data jq extraction and recording stub"
+  if [ "$t87_fx_rc" -eq 0 ] && [ "$t87_fx_out" = "OK:100" ]; then
+    ok "T87 executable refusal JSONL fixtures: 100/100 scenarios verified via pure-data jq extraction and recording stub"
   else
     bad "T87 executable refusal JSONL fixtures" "rc=$t87_fx_rc out='$t87_fx_out'"
   fi
