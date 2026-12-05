@@ -4,7 +4,7 @@ Loaded on demand by `/fc-build-or-fix`. Multi-module work, new subsystems, secur
 
 ## Flow
 
-Every model-authored review below uses the canonical artifact-author selector in `/fc-build-or-fix`: read the recorded author model, record the audit envelope, call Agent with its exact selected `model` override, then verify the recorded reviewer model before accepting the audit. Pin authoring calls too; see [gate-provenance.md](gate-provenance.md). Missing evidence or a family collision leaves the gate unsatisfied.
+Every model-authored review below uses the canonical artifact-author selector in `/fc-build-or-fix`: read the recorded author model, record the audit envelope, call Agent with its exact selected `model` override, then verify the recorded reviewer model before accepting the audit. Pin authoring calls too; see [gate-provenance.md](gate-provenance.md). Missing author evidence leaves the gate unsatisfied; a reviewer with missing evidence or a family collision fails over to the next candidate, and the gate is unsatisfied when none is left.
 
 1. **User approves track.**
 2. **Spec.** Survey first per [industry-survey.md](industry-survey.md); its evidence goes into the spec and, unchanged, to the architect and the blind second designer. Then take the approaches from `/fc-brainstorm`, settle decisions with `/fc-grill-me`, and write the spec (*Think first* in `/fc-build-or-fix`). When the change alters a user-visible interface, fold a `feature-crew:fc-designer` brief into the spec; write it inline without them only after an explicit skip. Path: `docs/specs/YYYY-MM-DD-<topic>-design.md`. Hard cap **1000 words** — over the cap, decompose into sub-projects, each with its own spec → plan cycle.

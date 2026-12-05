@@ -1317,14 +1317,14 @@ t55_boundary_rules=(
   'Gate reviews, validators and refuters, and their children, stay in reviewer sets when they only report findings, even if their calls sit in the main-session record; using their findings in a later fix does not make them authors.'
   'A call that changes the artifact is an authoring contributor, whoever made it; if it also reviewed, keep it in both sets.'
   'Read each relevant authoring or review child record recursively, including forked `Skill` runs.'
-  'A child record that cannot be found or read makes provenance unknown and the gate unsatisfied.'
+  'A child record that cannot be found or read makes provenance unknown: for an author, the gate is unsatisfied; for a reviewer, that review fails its checks and the selector'"'"'s failover applies.'
   'A `Skill` call without a fork stays in the same record.'
   'Authoring children join the author family set at every depth, according to their task rather than the parent record.'
   'Children doing review join the set for that reviewer at every depth, not the author set unless they changed the artifact.'
   'Every model in a reviewer set must be known and outside the author family set.'
   'Match `.toolUseId` in child `agent-<agentId>.meta.json` to the spawning `Agent` tool_use `.id` in the parent record, then read the matching `agent-<agentId>.jsonl`.'
   'This child-record link has been observed for depth-1 `Agent` calls only; `Workflow` children and depth 2 or greater have not been observed.'
-  'If this link cannot locate a contributor record, provenance is unknown and the gate unsatisfied.'
+  'If this link cannot locate a contributor record, provenance is unknown, with the same author and reviewer outcomes.'
 )
 t55_delegation_contract() { # build-or-fix, second-opinion, provenance text
   local dispatch refute record families section i errors=""
@@ -4074,7 +4074,9 @@ t84_rules=(
   'gate-vote-advisory|bof|^## Hard gates$|^## |A vote approves when it has no CRITICAL and no unmet brief item; IMPORTANT findings go to the revision as advice.'
   'gate-vote-keeps|bof|^## Hard gates$|^## |Every stop keeps the preview and its findings for the user.'
   'dispatch-vote-parallel|bof|^## Dispatch rules$|^## |and preview voters run in parallel (hard gate 2).'
+  'complex-reviewer-failover|complex|^## Flow$|^1\. |Missing author evidence leaves the gate unsatisfied; a reviewer with missing evidence or a family collision fails over to the next candidate, and the gate is unsatisfied when none is left.'
   'complex-preview-branch|complex|^4\. \*\*User approves the spec|^5\. |the user'"'"'s confirmed preview option is needed too, or under autonomy the recorded preview vote (hard gate 2).'
+  'gate-preview-autonomy|bof|^## Hard gates$|^## |Under autonomy the preview is not waived;'
   'gate-preview-not-waived|bof|^## Hard gates$|^## |name the one option to build, then dispatch a blind `feature-crew:fc-designer` critique of that preview revision to every candidate the harness can request'
   'gate-vote-grouped|bof|^## Hard gates$|^## |Group the vote by recorded model, not alias. The required voters are the author'"'"'s model, every candidate whose id is known, and every model any round has recorded; pass only when the final round holds a verified approval from each, in every record it produced, and at least two families voted.'
   'gate-vote-no-model|bof|^## Hard gates$|^## |Exclude a request only when its provider says it serves no such model, and report it; a timeout, rate limit, or substitution is not that evidence.'
@@ -4121,7 +4123,7 @@ fi
 # No framework file names a model or model family (#83): candidates come from
 # the session's local lists and APIs, so a named model is a hardcoded pick that
 # goes stale. Tests and the wiki may name models as fixtures or examples.
-t85_names='\b(opus|sonnet|haiku|fable|gpt|gemini|grok|astra|llama|mistral|qwen|deepseek|o[0-9])\b'
+t85_names='\b(opus|sonnet|haiku|fable|gpt|gemini|grok|astra|llama|mistral|mixtral|qwen|deepseek|gemma|cohere|phi|nova|jamba|titan|palm|bard|o[0-9])\b|\b(claude|command)-[a-z0-9.-]*[0-9][a-z0-9.-]*|\bcommand-r\b'
 # Structure, not just names: no framework file assigns a model at all, so any
 # `model:` or `"model":` value is a hardcoded pick whatever its name.
 t85_assign='("?model"?[[:space:]]*[:=][[:space:]]*[`"'"'"']?[A-Za-z0-9])'
@@ -4134,7 +4136,7 @@ t85_mut=$(mktemp -d)
 CLEANUP_PATHS+=("$t85_mut")
 framework_files | while read -r t85_f; do mkdir -p "$t85_mut/$(dirname "$t85_f")"; cp "$t85_f" "$t85_mut/$t85_f"; done
 cp -R tests "$t85_mut/" 2>/dev/null
-for t85_inject in 'model: sonnet' 'model: gemma-3-27b-it' 'model: command-r-plus' '"model": "x-1"' 'request `gpt-7` here'; do
+for t85_inject in 'model: sonnet' 'model: gemma-3-27b-it' 'model: command-r-plus' '"model": "x-1"' 'request `gpt-7` here' 'Always request `gemma-3-27b-it` for this gate' 'Use command-r-plus as the first reviewer' 'Prefer claude-fable-5 for review'; do
   printf '%s\n' "$t85_inject" >> "$t85_mut/agents/fc-designer.md"
   if [ -n "$(t85_guard "$t85_mut")" ]; then
     ok "T85 injection mutation: '$t85_inject' caught"
