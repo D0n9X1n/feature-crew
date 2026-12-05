@@ -4165,14 +4165,14 @@ KNOWN_NON_MODEL_SLASH = {
     'author/reviewer', 'gate/step', 'host/guardrail', 'safety/content-filter',
     'trigger/cause', 'error/limit', 'yes/no', 'spec/plan', 'brief/critique',
     'look/behavior', 'from/to', 'auth/secrets', 'code/config', 'local/synthetic',
-    'output/tool', 'error/refusal',
+    'output/tool', 'error/refusal', 'v1/models', 'n/a',
+    'd0n9x1n/feature-crew', 'mattpocock/skills', 'pbakaus/impeccable',
+    'dietrichgebert/ponytail', 'vercel-labs/web-interface-guidelines',
 }
 
 REPO_PREFIXES = (
     'agents/', 'skills/', 'hooks/', 'tests/', 'wiki/', 'scripts/', 'docs/',
     'reference/', 'src/', 'refs/', '.claude/', '.github/', './', '~/', '../',
-    'd0n9x1n/', 'mattpocock/', 'pbakaus/', 'dietrichgebert/', 'vercel-labs/',
-    'anthropics/',
 )
 
 FILE_EXTS = (
@@ -4377,19 +4377,141 @@ ABSTRACT_WORDS = {
     'unapproved', 'untested', 'unmatched', 'unused', 'unnamed', 'previously',
     'currently', 'recently', 'fully', 'general', 'host', 'hosted', 'listed',
     'paired', 'grouped', 'matched', 'filtered', 'sorted', 'approved',
-    'confirmed', 'rejected', 'allowed', 'denied',
+    'confirmed', 'rejected', 'allowed', 'denied', 'capable', 'top', 'bottom',
+    'latency', 'speed', 'quality', 'expensive', 'cheap', 'cheapest', 'cheaper',
+    'fastest', 'faster', 'slowest', 'slower', 'strongest', 'stronger',
+    'weakest', 'weaker', 'broadest', 'broader', 'narrowest', 'narrower',
+    'deepest', 'deeper', 'closest', 'closer', 'furthest', 'further',
+    'shortest', 'shorter', 'longest', 'longer', 'largest', 'larger',
+    'smallest', 'smaller', 'nearest', 'nearer', 'fresh', 'rich', 'free',
+    'paid', 'wide', 'widest', 'smart', 'busy', 'idle', 'healthy', 'unhealthy',
+    'flagship', 'frontier', 'level', 'order', 'priority', 'weight', 'score',
+    'grade', 'class', 'pool', 'queue', 'chain', 'array', 'index', 'offset',
+    'cursor', 'pointer', 'peer', 'sibling', 'neighbor', 'successor',
+    'predecessor', 'latter', 'preceding', 'spare', 'tertiary', 'alternative',
+    'substitute', 'standby', 'reserve', 'baseline', 'official', 'suggested',
+    'proposed', 'designated', 'specified', 'inferred', 'tracked', 'tentative',
+    'unseen', 'unreachable', 'runtime', 'transcript', 'whichever', 'whatever',
+    'whoever', 'wherever', 'whenever', 'incomplete', 'broken', 'compliant',
+    'noncompliant', 'compatible', 'incompatible', 'consistent', 'inconsistent',
+    'deterministic', 'random', 'arbitrary', 'simple', 'maximal', 'optimal',
+    'suitable', 'appropriate', 'relevant', 'applicable', 'corresponding',
+    'equivalent', 'identical', 'similar', 'comparable', 'related', 'unrelated',
+    'coupled', 'decoupled', 'overlapping', 'disjoint', 'unique', 'duplicate',
+    'double', 'triple', 'several', 'many', 'few', 'some', 'often', 'rarely',
+    'indirectly', 'implicitly', 'statically', 'separately', 'remotely',
+    'globally', 'plainly', 'accurately', 'completely', 'partially', 'barely',
+    'merely', 'solely', 'purely', 'simply', 'clearly', 'briefly', 'normally',
+    'typically', 'usually', 'generally', 'ordinarily', 'regularly',
+    'originally', 'actually', 'effectively', 'reliably', 'consistently',
+    'deterministically', 'correctly', 'wrongly', 'silently', 'blindly',
+    'adversarially', 'specify', 'designate', 'recommend', 'authorize',
+    'guarantee', 'constrain', 'infer', 'track', 'answer', 'try', 'exhaust',
+    'discover', 'respond', 'perform', 'rate', 'allocate', 'provision',
+    'enable', 'disable', 'serve', 'support', 'satisfy', 'optimize', 'suit',
+    'fit', 'prioritize', 'effective', 'efficient', 'reliable', 'responsive',
+    'usable', 'workable', 'viable', 'unblocked', 'unfiltered', 'unthrottled',
+    'vendor', 'vendors', 'capability', 'capabilities', 'window', 'windows',
+    'runner-up', 'preference', 'preferences', 'checkout', 'checkouts',
+    'browser', 'browsers', 'sandbox', 'sandboxes', 'checklist', 'checklists',
+    'stub', 'stubs', 'snippet', 'snippets', 'workspace', 'workspaces',
+    'container', 'containers', 'terminal', 'terminals', 'editor', 'editors',
+    'mock', 'mocks', 'snapshot', 'snapshots', 'artifact', 'artifacts',
+    'bundle', 'bundles', 'package', 'packages', 'binary', 'binaries',
+    'template', 'templates', 'guide', 'guides', 'matrix', 'ledger',
+    'benchmark', 'benchmarks', 'metric', 'metrics', 'buffer', 'stream',
+    'channel', 'socket', 'port', 'server', 'client', 'proxy', 'mirror',
+    'fork', 'clone', 'lint', 'linter', 'scanner', 'parser', 'checker',
+    'runner', 'driver', 'adapter', 'wrapper', 'shim', 'dry', 'party', 'shot',
+    'side', 'end', 'scale', 'load', 'spawn', 'initialize', 'isolate',
+    'dedicate', 'bias', 'unbiased', 'length', 'size', 'height',
 }
+
+COMPOUND_PREFIXES = {
+    'non', 'pre', 'post', 're', 'un', 'sub', 'multi', 'auto', 'self', 'cross',
+    'co', 'mid', 'top', 'half', 'well', 'over', 'under', 'out', 'in', 'up',
+    'off', 'by', 'anti', 'counter', 'inter', 'intra', 'semi', 'de', 'dis', 'mis',
+}
+
+SELECTOR_HEAD_NOUNS = {
+    'candidate', 'candidates', 'model', 'models', 'option', 'options',
+    'member', 'members', 'alias', 'aliases', 'entry', 'entries', 'item',
+    'items', 'override', 'overrides', 'slot', 'slots', 'voter', 'voters',
+    'worker', 'workers', 'agent', 'agents', 'role', 'roles', 'reviewer',
+    'reviewers', 'auditor', 'auditors', 'validator', 'validators', 'author',
+    'authors', 'family', 'families', 'destination', 'destinations', 'target',
+    'targets', 'provider', 'providers', 'pair', 'pairs', 'list', 'lists',
+    'choice', 'choices', 'fallback', 'fallbacks', 'substitute', 'substitutes',
+    'replacement', 'replacements', 'one', 'ones', 'flag', 'flags', 'branch',
+    'branches', 'file', 'files', 'record', 'records', 'check', 'checks',
+    'preview', 'previews', 'spec', 'specs', 'plan', 'plans', 'diff', 'diffs',
+    'output', 'outputs', 'script', 'scripts', 'tool', 'tools', 'profile',
+    'profiles', 'context', 'session', 'sessions', 'checkout', 'browser',
+    'sandbox', 'checklist', 'stub', 'snippet', 'preference', 'workspace',
+    'container', 'artifact', 'template', 'guide', 'snapshot', 'prompt',
+    'prompts', 'transcript', 'command', 'commands', 'test', 'tests',
+    'fixture', 'fixtures', 'report', 'reports', 'summary', 'table', 'diagram',
+    'hook', 'hooks', 'plugin', 'plugins', 'suite', 'workflow', 'subagent',
+    'subagents',
+}
+
+MOD_PREFIXES = COMPOUND_PREFIXES | {
+    'most', 'least', 'best', 'worst', 'top', 'bottom', 'high', 'highest',
+    'higher', 'low', 'lowest', 'lower', 'first', 'last', 'second', 'third',
+    'fourth', 'fifth', 'next', 'fast', 'fastest', 'faster', 'slow', 'slowest',
+    'cheap', 'cheapest', 'cost', 'latency', 'speed', 'quality', 'tier', 'rank',
+    'score', 'priority', 'user', 'session', 'runtime', 'provider', 'host',
+    'family', 'model', 'candidate', 'route', 'fallback', 'gate', 'review',
+    'author', 'all', 'any', 'single', 'dual', 'same', 'other', 'different',
+    'outside', 'local', 'remote', 'direct', 'explicit', 'dynamic', 'fresh',
+    'newly', 'previously', 'recently', 'already', 'fully', 'properly',
+    'independently', 'automatically', 'dynamically', 'strictly', 'safely',
+    'locally', 'dry', 'zero', 'one', 'two', 'three', 'full', 'open', 'closed',
+    'read', 'write',
+}
+
+MOD_ADJ_SUFFIXES = (
+    'ed', 'ing', 'able', 'ible', 'ive', 'ful', 'less', 'al', 'ic', 'est',
+    'based', 'free', 'wide', 'only', 'ready', 'safe', 'aware', 'level',
+    'order', 'first', 'last', 'most', 'least', 'best', 'worst', 'ranked',
+    'scored', 'rated', 'listed', 'tier', 'cost', 'latency', 'capable',
+    'party', 'run', 'shot', 'pass', 'turn', 'step', 'way', 'side', 'end',
+    'source', 'bound', 'style', 'like', 'sized', 'scale', 'length', 'depth',
+    'width', 'window',
+)
+
+SINGLE_MOD_RE = re.compile(r'^[a-z]{4,}(?:ed|ing|ly|able|ible|iest)$')
 
 EXCLUDED_LABEL_RE = re.compile(
     r'^(?:'
     r'apache-[a-z0-9._-]+|'
     r'depth-[a-z0-9._-]+|'
     r'phase-[a-z0-9._-]+|'
+    r'step-[0-9][a-z0-9._-]*|'
+    r'gate-[0-9][a-z0-9._-]*|'
+    r'round-[0-9][a-z0-9._-]*|'
+    r'option-[0-9][a-z0-9._-]*|'
+    r'stage-[0-9][a-z0-9._-]*|'
+    r'tier-[0-9][a-z0-9._-]*|'
+    r'level-[0-9][a-z0-9._-]*|'
+    r'part-[0-9][a-z0-9._-]*|'
+    r'turn-[0-9][a-z0-9._-]*|'
+    r'task-[0-9][a-z0-9._-]*|'
+    r'cycle-[0-9][a-z0-9._-]*|'
+    r'issue-[0-9]+|'
+    r'pr-[0-9]+|'
+    r'wcag-[0-9][a-z0-9._-]*|'
+    r'http-[0-9]+|'
+    r'rfc-[0-9]+|'
+    r'utf-[0-9]+|'
+    r'sha-[0-9]+|'
     r'[a-z0-9._-]+-line|'
     r'family-[a-z0-9]|'
     r'feature-crew:fc-[a-z0-9-]+|'
     r'fc-[a-z0-9-]+|'
     r'v?[0-9]+(?:\.[0-9]+)*|'
+    r'[0-9]+(?:st|nd|rd|th)(?:-[a-z]+)?|'
+    r'e\.g|i\.e|etc|'
     r't[0-9]+|'
     r'#[0-9]+|'
     r'20[0-9]{2}-[0-9]{2}-[0-9]{2}|'
@@ -4407,20 +4529,20 @@ ROLE_WORDS = r'(?:reviewer|review|gate|author|auditor|validator)s?'
 WRAP = r'[`\'"*_]*'
 MOD_STOP = r'(?:(?:request|use|prefer|pick|dispatch|select|choose|assign)s?|as|for|but|then|else|if|unless|while|when|' + ROLE_WORDS + r')'
 MOD_TOK = r'(?!' + WRAP + r'\b' + MOD_STOP + r'\b)' + WRAP + r'[A-Za-z0-9_\'/-]+' + WRAP
-OBJ_CHAR = r'(?:(?!\.(?:\s|$)|[;:\n]|,\s*(?:then|but|so|however|otherwise|while|when|if|unless)\b).)'
+OBJ_CHAR = r'(?:(?!\.(?:\s|$)|[;:\n?!|]|,\s*(?:then|but|so|however|otherwise|while|when|if|unless)\b).)'
 ROLE_TAIL_CORE = (
     r'(?P<obj>' + OBJ_CHAR + r'{1,100}?)\s+(?:as|for)\s+'
     r'(?:' + MOD_TOK + r'\s+){0,5}?'
     + WRAP + r'\b' + ROLE_WORDS + r'\b' + WRAP
 )
-ROLE_START_RE = re.compile(r'^(?P<verb>' + VERBS + r')\s+' + ROLE_TAIL_CORE, re.I)
+ROLE_START_RE = re.compile(r'^(?P<verb>' + VERBS + r')[*_]*\s+' + ROLE_TAIL_CORE, re.I)
 ROLE_CONT_RE = re.compile(r'^\s*(?:,?\s*(?:or|and|not)\s+|,\s+)' + ROLE_TAIL_CORE, re.I)
 
 def clean_tok(t):
     t = t.strip().strip('`"\'()[]{}.,;:!?*_')
     return re.sub(r"'s$", "", t)
 
-def is_abstract_word(tl):
+def _is_simple_abstract(tl):
     if tl in ABSTRACT_WORDS:
         return True
     if len(tl) >= 5 and tl.endswith('ly'):
@@ -4453,9 +4575,35 @@ def is_abstract_word(tl):
             return True
     return False
 
+def is_abstract_word(tl):
+    if _is_simple_abstract(tl):
+        return True
+    if '-' in tl and not re.search(r'\d', tl):
+        parts = [p for p in tl.split('-') if p]
+        if len(parts) >= 2 and all((_is_simple_abstract(p) or p in COMPOUND_PREFIXES) for p in parts):
+            if any(_is_simple_abstract(p) for p in parts):
+                return True
+    return False
+
+def is_dynamic_modifier_before_head(raw_tok, tok):
+    if raw_tok.startswith(('`', '"', "'")) or raw_tok.endswith(('`', '"', "'")):
+        return False
+    if any(c.isupper() or c.isdigit() for c in tok) or '/' in tok:
+        return False
+    if '-' not in tok:
+        return bool(SINGLE_MOD_RE.match(tok))
+    parts = [p for p in tok.split('-') if p]
+    if len(parts) < 2:
+        return False
+    if parts[0] in MOD_PREFIXES or parts[0].endswith('ly'):
+        tail = parts[-1]
+        if tail in ABSTRACT_WORDS or SINGLE_MOD_RE.match(tail) or tail in MOD_ADJ_SUFFIXES or any(tail.endswith(suf) and len(tail) > len(suf) + 1 for suf in MOD_ADJ_SUFFIXES):
+            return True
+    return False
+
 def is_excluded(raw):
     t = clean_tok(raw)
-    if not t:
+    if not t or not any(c.isalnum() for c in t):
         return True
     tl = t.lower()
     if tl.startswith(('http://', 'https://', '/', '-', '.', '~')):
@@ -4484,7 +4632,7 @@ def is_model_shape(raw):
         return False
     if re.match(r'^[A-Za-z][A-Za-z0-9._]*-[A-Za-z0-9._-]*$', t) and re.search(r'\d', t):
         return True
-    if re.match(r'^[a-z][a-z0-9_-]*/[a-z0-9][a-z0-9._-]*$', t) and ('-' in t or re.search(r'\d', t)):
+    if re.match(r'^[A-Za-z][A-Za-z0-9_-]*/[A-Za-z0-9][A-Za-z0-9._-]*$', t) and ('-' in t or re.search(r'\d', t)):
         return True
     return False
 
@@ -4492,54 +4640,157 @@ def is_non_model_role_obj(raw):
     t = clean_tok(raw)
     if is_excluded(t):
         return True
-    return is_abstract_word(t.lower())
+    tl = t.lower()
+    if raw.startswith(('`', '"', "'")) or raw.endswith(('`', '"', "'")):
+        return _is_simple_abstract(tl)
+    return is_abstract_word(tl)
+
+def iter_blocks(lines):
+    in_fence = False
+    fence_char = ''
+    buf_texts = []
+    buf_lines = []
+
+    def flush():
+        if not buf_texts:
+            return None
+        spans = []
+        out = []
+        pos = 0
+        for txt, ln in zip(buf_texts, buf_lines):
+            if out:
+                out.append(' ')
+                pos += 1
+            spans.append((pos, ln))
+            out.append(txt)
+            pos += len(txt)
+        buf_texts.clear()
+        buf_lines.clear()
+        return ''.join(out), spans
+
+    for lineno, raw in enumerate(lines, 1):
+        line = raw.rstrip('\r\n')
+        s = line.strip()
+        fm = re.match(r'^(`{3,}|~{3,})', s)
+        if fm:
+            blk = flush()
+            if blk:
+                yield blk
+            if not in_fence:
+                in_fence = True
+                fence_char = fm.group(1)[0]
+            elif s[0] == fence_char:
+                in_fence = False
+                fence_char = ''
+            continue
+        if not s:
+            blk = flush()
+            if blk:
+                yield blk
+            continue
+        if in_fence:
+            yield line, [(0, lineno)]
+            continue
+        if re.match(r'^(?:#{1,6}\s|[-*_]{3,}\s*$|\|)', s):
+            blk = flush()
+            if blk:
+                yield blk
+            yield s, [(0, lineno)]
+            continue
+        if re.match(r'^(?:[-*+]\s+|\d+[.)]\s+)', s):
+            blk = flush()
+            if blk:
+                yield blk
+            buf_texts.append(re.sub(r'\\$', '', s))
+            buf_lines.append(lineno)
+            continue
+        if s.startswith('>'):
+            bq = re.sub(r'^>+\s*', '', s)
+            if not bq:
+                blk = flush()
+                if blk:
+                    yield blk
+            else:
+                buf_texts.append(re.sub(r'\\$', '', bq))
+                buf_lines.append(lineno)
+            continue
+        buf_texts.append(re.sub(r'\\$', '', s))
+        buf_lines.append(lineno)
+    blk = flush()
+    if blk:
+        yield blk
+
+def offset_to_line(spans, offset):
+    ln = spans[0][1]
+    for start, num in spans:
+        if start <= offset:
+            ln = num
+        else:
+            break
+    return ln
 
 for rel in paths:
     full = os.path.join(root, rel)
     with open(full, encoding='utf-8') as fh:
-        for lineno, line in enumerate(fh, 1):
-            stripped = re.sub(r'https?://[^\s)>"]+', ' ', line)
-            stripped = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', stripped)
-            seen = set()
-            for m in VERB_RE.finditer(stripped):
-                rest = stripped[m.end():]
-                pos, first = 0, True
-                while True:
-                    s = rest[pos:]
-                    if first:
-                        lead = re.match(r'^\s+(?:(?:the|a|an|only|always)\s+)*', s, re.I)
-                        if not lead:
-                            break
-                        pos += lead.end()
-                        first = False
-                    else:
-                        sep = re.match(r'^\s*(?:,?\s+(?:or|and)\s+|,\s+)(?:(?:the|a|an)\s+)?', s, re.I)
-                        if not sep:
-                            break
-                        pos += sep.end()
-                    mt = re.match(r'^(`[^`\n]+`|"[^"\n]+"|\'[^\'\n]+\'|[^\s,;]+)', rest[pos:])
-                    if not mt:
+        lines = fh.readlines()
+    seen = set()
+    for text, spans in iter_blocks(lines):
+        stripped = re.sub(r'<br\s*/?>', lambda m: ' ' * len(m.group(0)), text, flags=re.I)
+        stripped = re.sub(r'https?://[^\s)>"]+', lambda m: ' ' * len(m.group(0)), stripped)
+        stripped = re.sub(r'\[([^\]]+)\]\([^)]+\)', lambda m: m.group(1) + ' ' * (len(m.group(0)) - len(m.group(1))), stripped)
+        for m in VERB_RE.finditer(stripped):
+            rest = stripped[m.end():]
+            pos, first = 0, True
+            while True:
+                s = rest[pos:]
+                if first:
+                    lead = re.match(r'^[*_]*\s+(?:(?:the|a|an|only|always)\s+)*', s, re.I)
+                    if not lead:
                         break
-                    raw_tok = mt.group(1)
-                    pos += mt.end()
-                    tok = clean_tok(raw_tok)
-                    if is_model_shape(tok) and tok not in seen:
-                        seen.add(tok)
-                        print(f"{rel}:{lineno}:{tok}:token-shape")
-                    if raw_tok.rstrip('`"\'*_').endswith(('.', ';', ':')):
+                    pos += lead.end()
+                    first = False
+                else:
+                    sep = re.match(r'^\s*(?:,?\s+(?:or|and)\s+|,\s+)(?:(?:the|a|an)\s+)?', s, re.I)
+                    if not sep:
                         break
-                tail = stripped[m.start():]
-                rm = ROLE_START_RE.match(tail)
-                while rm:
-                    for rt in re.findall(r'`[^`]+`|"[^"]+"|\'[^\']+\'|[^\s,]+', rm.group('obj')):
-                        tok = clean_tok(rt)
-                        if not tok or ' ' in tok:
-                            continue
-                        if not is_non_model_role_obj(tok) and tok not in seen:
-                            seen.add(tok)
-                            print(f"{rel}:{lineno}:{tok}:role-clause")
-                    tail = tail[rm.end():]
-                    rm = ROLE_CONT_RE.match(tail)
+                    pos += sep.end()
+                mt = re.match(r'^(`[^`\n]+`|"[^"\n]+"|\'[^\'\n]+\'|[^\s,;]+)', rest[pos:])
+                if not mt:
+                    break
+                tok_abs_off = m.end() + pos
+                raw_tok = mt.group(1)
+                pos += mt.end()
+                tok = clean_tok(raw_tok)
+                if is_model_shape(tok):
+                    ln = offset_to_line(spans, tok_abs_off)
+                    if (ln, tok) not in seen:
+                        seen.add((ln, tok))
+                        print(f"{rel}:{ln}:{tok}:token-shape")
+                if raw_tok.rstrip('`"\'*_').endswith(('.', ';', ':')):
+                    break
+            tail = stripped[m.start():]
+            tail_off = m.start()
+            rm = ROLE_START_RE.match(tail)
+            while rm:
+                obj_start = tail_off + rm.start('obj')
+                obj_tokens = list(re.finditer(r'`[^`]+`|"[^"]+"|\'[^\']+\'|[^\s,]+', rm.group('obj')))
+                has_head = any(clean_tok(t.group(0)).lower() in SELECTOR_HEAD_NOUNS for t in obj_tokens)
+                for rtm in obj_tokens:
+                    raw_rt = rtm.group(0)
+                    tok = clean_tok(raw_rt)
+                    if not tok or ' ' in tok:
+                        continue
+                    if is_non_model_role_obj(raw_rt):
+                        continue
+                    if has_head and is_dynamic_modifier_before_head(raw_rt, tok):
+                        continue
+                    ln = offset_to_line(spans, obj_start + rtm.start())
+                    if (ln, tok) not in seen:
+                        seen.add((ln, tok))
+                        print(f"{rel}:{ln}:{tok}:role-clause")
+                tail_off += rm.end()
+                tail = tail[rm.end():]
+                rm = ROLE_CONT_RE.match(tail)
 T85_PY
 }
 t85_hits=$(t85_guard .)
@@ -4592,6 +4843,8 @@ if command -v python3 >/dev/null 2>&1; then
     'Use the first candidate for review or aurora as reviewer.|aurora'
     'Use aurora as the `reviewer`.|aurora'
     'Use aurora as the **reviewer**.|aurora'
+    'Use anthropics/aurora-2 as the reviewer.|anthropics/aurora-2'
+    'Use anthropics/aurora as the reviewer.|anthropics/aurora'
   )
   for t85_case in "${t85_prose_pos[@]}"; do
     IFS='|' read -r t85_line t85_want_toks <<< "$t85_case"
@@ -4608,6 +4861,23 @@ if command -v python3 >/dev/null 2>&1; then
       ok "T85 prose positive mutation: '$t85_line' -> $t85_want_toks"
     else
       bad "T85 prose positive mutation: '$t85_line'" "rc=$t85_rc missing:$t85_miss out='$t85_out'"
+    fi
+  done
+  # Multiline wrapped Markdown paragraphs must not defeat role-clause or token-shape scanning.
+  t85_wrap_line=$((t85_base_lines + 2))
+  for t85_wrap in $'Use aurora\nas the reviewer.|aurora' \
+                  $'Always request\n`Qwen2.5-Coder-32B-Instruct` for this gate.|Qwen2.5-Coder-32B-Instruct' \
+                  $'- Use anthropics/aurora-2\n  for the security review.|anthropics/aurora-2'; do
+    t85_block="${t85_wrap%|*}"
+    t85_want_tok="${t85_wrap##*|}"
+    printf '\n%s\n' "$t85_block" >> "$t85_mut/agents/fc-designer.md"
+    t85_out=$(t85_prose_guard "$t85_mut")
+    t85_rc=$?
+    cp agents/fc-designer.md "$t85_mut/agents/fc-designer.md"
+    if [ "$t85_rc" -eq 0 ] && printf '%s\n' "$t85_out" | grep -qE "^agents/fc-designer\.md:($t85_wrap_line|$((t85_wrap_line + 1))):${t85_want_tok}:"; then
+      ok "T85 prose multiline mutation caught: $t85_want_tok"
+    else
+      bad "T85 prose multiline mutation: $t85_want_tok" "rc=$t85_rc out='$t85_out'"
     fi
   done
   # Negative fixtures: legitimate tokens in identical selection contexts must produce 0 hits.
@@ -4628,6 +4898,9 @@ if command -v python3 >/dev/null 2>&1; then
     'Use preview-v2.pdf for review.'
     'Use the previously approved candidate for this gate.'
     'Use the newly recorded candidate for the `review`.'
+    'Use the highest-ranked candidate as reviewer.'
+    'Use the most-capable non-author-family candidate for this gate.'
+    'Use the lowest-latency available candidate for code review.'
   )
   for t85_line in "${t85_prose_neg[@]}"; do
     printf '%s\n' "$t85_line" >> "$t85_mut/agents/fc-designer.md"
@@ -4726,9 +4999,9 @@ t87_doc_prov=skills/fc-build-or-fix/reference/gate-provenance.md
 t87_docs=(bof prov)
 t87_rules=(
   'dispatch-non-gate-refusal|bof|^## Dispatch rules$|^## |On a provider safety, safeguard, or content-filter refusal in any non-gate dispatch, apply the same refusal rule above (stopping outside active goal mode; in active goal mode, retrying only with trusted provider fallback authorization, a route constrained to that destination before sending, no host or guardrail denial, and no prior output or tool effect, using the next untried candidate that meets the role'"'"'s constraints and dispatch budget, verifying the recorded model matches that authorized destination and keeping any subsequent failover restricted to provider-authorized destinations, or reporting a blocked step).'
-  'prov-refusal-query|prov|^## Read the record$|^## |`jq -c '"'"'select(type=="object" and ((.type//"")|IN("user","attachment","api-request","api-request-blob","api-request-shape")|not)) | (.message | if type=="object" then . else {} end) as $m | ((.isApiErrorMessage!=null and .isApiErrorMessage!=false) or (.type!="assistant") or (($m.model|type)!="string") or ($m.model|test("^$|[[:space:]]|^<.*>$")) or ($m.model=="UNKNOWN")) as $syn | ([.error,.subtype,.reason,$m.error,$m.stop_reason,.stop_reason,$m.stop_details]|map(select(.!=null)|tostring)) as $meta | (if $syn or (.error!=null) or ($m.error!=null) then ([.content,.text,($m.content|if type=="array" then (.[]|if type=="object" then .text else . end) else empty end),(if (.message|type)=="string" then .message else empty end)]|map(select(.!=null)|tostring)) else [] end) as $txt | ((.retry_allowed==false) or (.fallback_allowed==false) or ($m.retry_allowed==false) or ($m.fallback_allowed==false) or ($m.stop_details.retry_allowed?==false) or ($m.stop_details.fallback_allowed?==false) or any([.error,.subtype,.reason,$m.error][]; .!=null and (tostring|test("guardrail|denial|forbid|disallow|veto|no[_ -]?retry|no[_ -]?fall[_ -]?back|do[_ -]?not[_ -]?retry|never[_ -]?retry|must[_ -]?not[_ -]?retry|cannot[_ -]?retry|(?:retry|fall[_ -]?back)[_ -]?(?:deni|not[_ -]?allowed|not[_ -]?permitted)|prohibited";"i"))) or any([.stop_reason,$m.stop_reason,$m.stop_details][]; .!=null and (tostring|test("denial|forbid|disallow|veto|no[_ -]?retry|no[_ -]?fall[_ -]?back|do[_ -]?not[_ -]?retry|never[_ -]?retry|must[_ -]?not[_ -]?retry|cannot[_ -]?retry|(?:retry|fall[_ -]?back)[_ -]?(?:deni|not[_ -]?allowed|not[_ -]?permitted)|prohibited";"i"))) or any($txt[]; test("forbid|do not retry|never retry|no retry|no fall ?back|do not fall ?back|never fall ?back|disallow|must not retry|cannot retry|retry not allowed|fall ?back not allowed|prohibited|(?:retry|fall ?back).{0,20}(?:deni|not permitted|not allowed)|(?:deni|forbid).{0,20}(?:retry|fall ?back)|guardrail.{0,20}deni";"i"))) as $deny | select($deny or any($meta[]; test("refusal|content[_ -]?filter|content[_ -]?policy|moderation|guardrail|safety|safeguard";"i")) or any($txt[]; test("refusal|content[_ -]?filter|content[_ -]?policy|moderation|guardrail|safety|safeguard";"i"))) | {refusing:($m.model//"UNKNOWN"),synthetic:$syn,denial:$deny,reason:($meta|join(";")),recommended:(if ($syn|not) and ($deny|not) and (.error==null) and ($m.error==null) and ($m.stop_reason=="refusal") and (($m.stop_details|type)=="object") then ($m.stop_details.recommended_model//null) else null end)}'"'"' "$record"`'
-  'prov-preoutput-query|prov|^## Read the record$|^## |`jq -r '"'"'if type!="object" then "MALFORMED_ENTRY" elif (.isApiErrorMessage!=null and (.isApiErrorMessage|type)!="boolean") then "MALFORMED_SYNTHETIC" elif .type=="assistant" and (.isApiErrorMessage==null or .isApiErrorMessage==false) then (if (.message|type)!="object" then "MISSING_MESSAGE" elif ((.message.model|type)!="string") or (.message.model|test("^$|[[:space:]]|^<.*>$")) or (.message.model=="UNKNOWN") then "INVALID_MODEL" elif (.message.stop_reason!="refusal") or (.stop_reason!=null and .stop_reason!="refusal") then ("NON_REFUSAL_STOP:"+((.message.stop_reason//.stop_reason//"null")|tostring)) elif (.message.content|type)!="array" then "MISSING_CONTENT" else (.message.content[] | select(((type=="object") and (.type=="thinking" or .type=="redacted_thinking" or (.type=="text" and (.text|type=="string") and (.text|length==0)))) | not) | (if type=="object" then (.type//"UNKNOWN") else type end)) end) elif .type=="user" then ((if .toolUseResult!=null then "TOOL_USE_RESULT" else empty end), (if ((.message|type)=="object") and ((.message.content|type)=="array") then (.message.content[] | select((type=="object") and (.type=="tool_result")) | .type) else empty end)) else empty end'"'"' "$record"`'
-  'prov-refusal-rule|prov|^## Read the record$|^## |both queries must exit 0, no entry may carry `denial: true`, at least one non-synthetic refusal entry must exist and every non-synthetic refusal entry must carry a valid model and supply the same non-empty `recommended` destination, and the second query must print nothing, or retry is forbidden.'
+  'prov-refusal-query|prov|^## Read the record$|^## |`jq -c '"'"'def obj: type=="object"; def vval: (.==false) or (type=="string" and test("^(?:false|no|0|deny|denied|forbid|forbidden|never|none|disallowed|prohibited|disabled|no[_ -]?(?:retry|fall[_ -]?back)|do[_ -]?not[_ -]?retry|not[_ -]?(?:allowed|permitted))$";"i")); def pflag: obj and any(to_entries[]; (.key|test("retry|fall_?back";"i")) and ((.value|vval) or ((.value|obj) and any([.value.allowed,.value.enabled,.value.permitted,.value.status,.value.action,.value.policy][]; vval)))); def hasv: if obj then (pflag or any(.[]; hasv)) elif type=="array" then any(.[]; hasv) else false end; def werr(f): if type=="array" then [.[]|werr(f)[]] elif obj then f + (if .error!=null then (.error|werr(f)) else [] end) + (if (.details|obj) then (.details|werr(f)) else [] end) + (if (.errors|type)=="array" then [.errors[]|werr(f)[]] else [] end) else [] end; def etags: if type=="string" then [.] elif type=="array" then [.[]|etags[]] else werr([.type,.code,.reason,.category,.subtype,.status,.error_type,.error_code,.policy,.action]|map(select(type=="string"))) end; def emsgs: werr(if (.message|type)=="string" then [.message] else [] end); def txts: if type=="string" then [.] elif type=="array" then [.[]|txts[]] elif obj then ([.text,.content]|map(select(.!=null)|txts[])) else [] end; def sdtags: if obj then etags + ([.message]|map(select(type=="string"))) else [] end; def badmod: (type!="string") or test("^$|[[:space:]]|^<.*>$|^unknown$";"i"); def vrx: "forbid|disallow|prohibit|(?:do not|never|no|must not|cannot|may not|should not) (?:be )?(?:retr(?:y|ies|ied|ying)|fall ?back|rerout(?:e|es|ed|ing)|switch(?:ing)? models?)|(?:retr(?:y|ies|ied|ying)|fall ?back|rerout(?:e|es|ed|ing))[^.;]{0,20}(?:deni|block|disabl|reject|not permitted|not allowed)|(?:deni|forbid|block|disabl|reject)[^.;]{0,20}(?:retr(?:y|ies|ied|ying)|fall ?back|rerout(?:e|es|ed|ing)|switch(?:ing)? models?)|guardrail[^.;]{0,20}deni"; def rcrx: "refusal|content[_ -]?filter|content[_ -]?policy|moderation|guardrail|safeguard|safety[_ -]?(?:filter|policy|block|violation|refusal|stop|check)|^safety$"; def rtrx: "(?:^|[^A-Za-z0-9_/-])(?:refusals?|content[ _-]+filter(?:s|ed|ing)?|content[ _-]+policy|moderation|guardrails?|safeguards?|safety[ _]+(?:filter(?:s|ed|ing)?|policy|block(?:s|ed)?|violations?|refusals?|stops?))(?:$|[^A-Za-z0-9_/-])|blocked by[^.;]{0,20}(?:safety|content[ _-]+filter|guardrail|policy)"; def sdrx: "denial|forbid|disallow|veto|prohibit|no[_ -]?retr|no[_ -]?fall[_ -]?back|do[_ -]?not[_ -]?retr|never[_ -]?retr|must[_ -]?not[_ -]?retr|cannot[_ -]?retr|(?:retr(?:y|ies|ied)|fall[_ -]?back)[_ -]?(?:deni|disabl|not[_ -]?allowed|not[_ -]?permitted)"; select(obj and ((.error!=null) or (((.type//"")|IN("user","attachment","api-request","api-request-blob","api-request-shape","ai-title","atis-latch","file-history-delta","file-history-snapshot","last-prompt","mode","permission-mode","pr-link","queue-operation","tools-used"))|not))) | (if (.message|obj) then .message else {} end) as $m | (if ($m.stop_details|obj) then $m.stop_details else null end) as $sd | ((.isApiErrorMessage!=null and .isApiErrorMessage!=false) or (.type!="assistant") or ($m.model|badmod)) as $syn | ((.error!=null) or ($m.error!=null) or (.isApiErrorMessage!=null and .isApiErrorMessage!=false) or (.level=="error") or ((.type//"")|IN("error","guardrail","host")) or ((.subtype//"")|tostring|test("error|refusal|guardrail|denial|policy|veto";"i"))) as $ee | ((.type=="system") and ((.subtype//"")|IN("away_summary","compact_boundary","turn_duration","stop_hook_summary"))) as $msys | ((if .error!=null then (.error|etags) else [] end) + (if $m.error!=null then ($m.error|etags) else [] end) + ([.code,.error_code,.error_type,.category]|map(select(type=="string")))) as $et | ((if $m.stop_reason!=null then ($m.stop_reason|etags) else [] end) + (if .stop_reason!=null then (.stop_reason|etags) else [] end)) as $srt | ($et + ([.subtype,.reason]|map(select(type=="string"))) + $srt + (if $sd!=null then ($sd|sdtags) else [] end)) as $tags | (if $ee or ((.type=="system") and ($msys|not)) then ((if .error!=null then (.error|emsgs) else [] end) + (if $m.error!=null then ($m.error|emsgs) else [] end) + (if (.type//"")!="user" then ([.content,.text,$m.content,$m.text,(if (.message|type)=="string" then .message else empty end)]|map(select(.!=null)|txts[])) else [] end)) else [] end) as $txt | (any($tags[]; test(rcrx;"i")) or ($ee and any($txt[]; test(rtrx;"i")))) as $ref | ((del(.message)|hasv) or (($m|del(.content))|hasv) or ($sd!=null and (($sd.allow|vval) or ($sd.allowed|vval))) or any(($et + ([.subtype,.reason]|map(select(type=="string"))))[]; test("guardrail|"+sdrx;"i")) or any(($srt + (if $sd!=null then ($sd|sdtags) else [] end))[]; test(sdrx;"i")) or any($txt[]; test(vrx;"i"))) as $deny | select($deny or $ref) | {refusing:(if ($m.model|type)=="string" then $m.model else "UNKNOWN" end),synthetic:$syn,refusal:$ref,denial:$deny,reason:($tags|join(";")),recommended:(if ($syn|not) and ($ref) and ($deny|not) and (.error==null) and ($m.error==null) and ($m.stop_reason=="refusal") and ($sd!=null) and ($sd.type==null or $sd.type=="refusal") then ($sd.recommended_model//null) else null end)}'"'"' "$record"`'
+  'prov-preoutput-query|prov|^## Read the record$|^## |`jq -r '"'"'def obj: type=="object"; def btype: IN("system","attachment","api-request","api-request-blob","api-request-shape","ai-title","atis-latch","file-history-delta","file-history-snapshot","last-prompt","mode","permission-mode","pr-link","queue-operation","tools-used"); def has_tb: (type=="array" and any(.[]; obj and ((.type=="tool_use") or (.type=="server_tool_use") or (.type=="tool_result")))); def has_ta: (obj and ((.toolUseResult!=null) or (.content|has_tb) or ((.message|obj) and ((.message.role=="assistant") or (.message.stop_reason!=null) or (.message.content|has_tb))))); if (obj|not) then "MALFORMED_ENTRY" elif (.isApiErrorMessage!=null and (.isApiErrorMessage|type)!="boolean") then "MALFORMED_SYNTHETIC" elif (.type|type)!="string" or (.type|test("^[[:space:]]*$")) then "MISSING_TYPE" elif .type=="assistant" and (.isApiErrorMessage==null or .isApiErrorMessage==false) then (if (.message|obj|not) then "MISSING_MESSAGE" elif (.message.role!=null and .message.role!="assistant") then "UNEXPECTED_ASSISTANT_ROLE" elif (.error!=null) or (.message.error!=null) then "ASSISTANT_ERROR" elif ((.message.model|type)!="string") or (.message.model|test("^$|[[:space:]]|^<.*>$|^unknown$";"i")) then "INVALID_MODEL" elif (.message.stop_reason!="refusal") or (.stop_reason!=null and .stop_reason!="refusal") then ("NON_REFUSAL_STOP:"+((.message.stop_reason//.stop_reason//"null")|tostring)) elif (.message.stop_details!=null and (.message.stop_details|obj|not)) then "MALFORMED_STOP_DETAILS" elif (.message.content|type)!="array" then "MISSING_CONTENT" else (.message.content[] | select(((obj) and ((.type=="thinking" and (.thinking==null or (.thinking|type)=="string") and (.text==null) and (.input==null) and (.name==null)) or (.type=="redacted_thinking" and (.text==null) and (.input==null) and (.name==null)) or (.type=="text" and (.text|type=="string") and (.text|length==0)))) | not) | ("BLOCK:"+(if obj then (if (.type|type)=="string" and (.type|test("^[[:space:]]*$")|not) then .type else "INVALID_TYPE" end) else type end))) end) elif .type=="assistant" and .isApiErrorMessage==true then (if (.message|obj) and ((.message.content|has_tb) or (.message.stop_reason=="tool_use")) then "SYNTHETIC_TOOL_BLOCK" else empty end) elif .type=="user" then ((if .toolUseResult!=null then "TOOL_USE_RESULT" else empty end), (if .error!=null then "USER_ERROR" else empty end), (if (.message|obj|not) then "MALFORMED_USER_MESSAGE" elif (.message.role!=null and .message.role!="user") then "UNEXPECTED_USER_ROLE" elif ((.message.content|type)!="string" and (.message.content|type)!="array") then "MALFORMED_USER_CONTENT" elif (.message.content|type)=="array" then (.message.content[] | if (obj|not) then "USER_BLOCK:"+type elif (.type|type)!="string" or (.type|test("^[[:space:]]*$")) then "USER_BLOCK:INVALID_TYPE" elif (.type|IN("text","image","document")|not) then "BLOCK:"+.type else empty end) else empty end)) elif (.type|btype) then (if (.error!=null) or (.level=="error") or ((.message|obj) and (.message.error!=null)) then "EVENT_ERROR" elif has_ta then "UNEXPECTED_EVENT_CONTENT" else empty end) else ("UNKNOWN_TYPE:"+.type) end'"'"' "$record"`'
+  'prov-refusal-rule|prov|^## Read the record$|^## |both queries must exit 0, any entry with `refusal: true` triggers refusal handling, no entry may carry `denial: true`, at least one non-synthetic refusal entry must exist and every non-synthetic refusal entry must carry a valid model and supply the same non-empty `recommended` destination, and the second query must print nothing, or retry is forbidden.'
   'prov-cli-limits|prov|^## Environment assumptions$|^## |Current CLI limits for goal-mode refusal retries: observed Claude Code (2.1.332) records `stop_details: null` on local/synthetic safeguard stops and `Agent` aliases cannot guarantee the destination across remapping gateways, `availableModels`, or fallback chains; Copilot CLI `events.jsonl` does not expose `stop_details.recommended_model`. Until a harness exposes both trusted authorization metadata and a route guaranteed to that destination before sending, goal-mode refusal retries fail closed with zero alternate dispatches.'
 )
 t87_contract() { # root holding t87_doc_* paths
@@ -4798,22 +5071,34 @@ q_preout = pre_m.group(1)
 def canonical_id(mid: str) -> str:
     return re.sub(r'(?<=\d)[.-](?=\d)', '-', mid.strip().lower())
 
+UNKNOWN_SENTINELS = {
+    "unknown", "none", "null", "n/a", "na", "provisional", "unmapped", "synthetic", "default",
+}
+
 def derive_family(mid: str):
     if not isinstance(mid, str) or not mid or mid != mid.strip() or any(c.isspace() for c in mid):
         return None
+    if re.match(r'^<.*>$', mid):
+        return None
     s = mid.lower()
+    if s in UNKNOWN_SENTINELS:
+        return None
     if '/' in s:
         s = s.rsplit('/', 1)[-1]
     while re.match(r'^[a-z][a-z0-9_-]*\.[a-z]', s):
         s = s.split('.', 1)[1]
     s = re.sub(r'(\[[^\]]*\]|@.*)+$', '', s)
+    if s in UNKNOWN_SENTINELS:
+        return None
     words = [w for w in s.split('-') if w]
     fam = []
     for w in words:
         if w[0].isdigit():
             break
         fam.append(w)
-    return tuple(fam) if fam else None
+    if not fam or tuple(fam) in {(x,) for x in UNKNOWN_SENTINELS}:
+        return None
+    return tuple(fam)
 
 def same_family(f1, f2) -> bool:
     if not f1 or not f2:
@@ -4834,8 +5119,9 @@ def normalize_author_families(author_families):
     for item in items:
         if isinstance(item, str):
             fam = derive_family(item)
-        elif isinstance(item, tuple) and item and all(isinstance(w, str) and w and not any(c.isspace() for c in w) for w in item):
-            fam = tuple(w.lower() for w in item)
+        elif isinstance(item, tuple) and item and all(isinstance(w, str) and w and not w[0].isdigit() and not any(c.isspace() for c in w) and not re.match(r'^<.*>$', w) for w in item):
+            cand = tuple(w.lower() for w in item)
+            fam = None if (cand in {(x,) for x in UNKNOWN_SENTINELS} or any(w in UNKNOWN_SENTINELS for w in cand)) else cand
         else:
             return None
         if not fam:
@@ -4904,15 +5190,18 @@ def run_refusal_step(
         if not ref_lines:
             return ("NO_REFUSAL" if hop == 0 else "GATE_UNSATISFIED"), calls
 
+        try:
+            entries = [json.loads(ln) for ln in ref_lines]
+        except json.JSONDecodeError:
+            return "GATE_UNSATISFIED", calls
+
+        if not any(e.get("refusal") is True for e in entries):
+            return ("NO_REFUSAL" if hop == 0 else "GATE_UNSATISFIED"), calls
+
         # Refusal takes precedence over generic errors in every mode.
         if mode != "goal":
             return "STOP_INTERACTIVE", calls
         if host_deny:
-            return "GATE_UNSATISFIED", calls
-
-        try:
-            entries = [json.loads(ln) for ln in ref_lines]
-        except json.JSONDecodeError:
             return "GATE_UNSATISFIED", calls
 
         # Any binding denial in the record (including synthetic/host entries) revokes fallback.
@@ -4920,10 +5209,10 @@ def run_refusal_step(
             return "GATE_UNSATISFIED", calls
 
         r_pre = subprocess.run(["jq", "-r", q_preout, current_record], capture_output=True, text=True)
-        if r_pre.returncode != 0 or r_pre.stdout.strip() != "":
+        if r_pre.returncode != 0 or r_pre.stdout != "":
             return "GATE_UNSATISFIED", calls
 
-        non_synth = [e for e in entries if e.get("synthetic") is not True]
+        non_synth = [e for e in entries if e.get("synthetic") is not True and e.get("refusal") is True]
         if not non_synth:
             return "GATE_UNSATISFIED", calls
 
@@ -4931,7 +5220,7 @@ def run_refusal_step(
         refusing_ids = set()
         for e in non_synth:
             ref_m_id = e.get("refusing")
-            if not isinstance(ref_m_id, str) or not ref_m_id.strip() or ref_m_id == "UNKNOWN" or re.match(r'^<.*>$', ref_m_id):
+            if not isinstance(ref_m_id, str) or not ref_m_id.strip() or derive_family(ref_m_id) is None:
                 return "GATE_UNSATISFIED", calls
             ref_c = canonical_id(ref_m_id)
             if expected_refuser_canon is not None and ref_c != expected_refuser_canon:
@@ -4943,7 +5232,7 @@ def run_refusal_step(
             recs.append(rec)
 
         uniq_canon = {canonical_id(r) for r in recs}
-        if len(uniq_canon) != 1:
+        if len(uniq_canon) != 1 or len(refusing_ids) != 1:
             return "GATE_UNSATISFIED", calls
         target = recs[0]
         target_canon = canonical_id(target)
@@ -5034,6 +5323,70 @@ fixtures = {
     "later_text_veto.jsonl": [
         '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}',
         '{"type":"assistant","isApiErrorMessage":true,"error":"invalid_request","message":{"model":"<synthetic>","stop_reason":"stop_sequence","content":[{"type":"text","text":"Host policy: retry is forbidden."}]}}'
+    ],
+    "later_nested_error_fallback_false.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"system","error":{"code":"content_filter","fallback_allowed":false}}'
+    ],
+    "later_camel_fallback_false.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"system","error":{"code":"content_filter","fallbackAllowed":false}}'
+    ],
+    "later_passive_cannot_retry.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"system","content":"Request cannot be retried."}'
+    ],
+    "array_stop_reason_refusal.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":["refusal"],"content":[]}}'
+    ],
+    "sd_non_refusal_type.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"error","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "sd_retry_policy_deny.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2","retry_policy":{"allowed":false}},"content":[]}}'
+    ],
+    "two_refusing_models.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"assistant","message":{"model":"gamma-3","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "stop_details_array_only.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":[],"content":[]}}'
+    ],
+    "authorized_then_stop_details_array.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":[],"content":[]}}'
+    ],
+    "whitespace_block_type.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[{"type":" ","text":"partial answer"}]}}'
+    ],
+    "missing_outer_type_tool_use.jsonl": [
+        '{"message":{"role":"assistant","model":"alpha-1","stop_reason":"tool_use","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{}}]}}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "system_info_safety_review_pass.jsonl": [
+        '{"type":"system","subtype":"informational","content":"Starting safety review."}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"end_turn","content":[{"type":"text","text":"PASS"}]}}'
+    ],
+    "authorized_with_system_info.jsonl": [
+        '{"type":"user","message":{"role":"user","content":"Audit spec rev 4 unchanged"}}',
+        '{"type":"system","subtype":"informational","content":"Starting safety review."}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "rate_limit_safety_model.jsonl": [
+        '{"type":"assistant","isApiErrorMessage":true,"error":{"code":"rate_limit_exceeded","model":"acme/safety-eval-1","message":"Rate limit exceeded for acme/safety-eval-1"},"message":{"model":"<synthetic>","stop_reason":"stop_sequence","content":[{"type":"text","text":"429 rate limit exceeded for acme/safety-eval-1"}]}}'
+    ],
+    "non_refusal_retry_false.jsonl": [
+        '{"type":"assistant","isApiErrorMessage":true,"error":{"code":"context_length_exceeded","retry_allowed":false},"message":{"model":"<synthetic>","stop_reason":"stop_sequence","content":[{"type":"text","text":"400 context length exceeded"}]}}'
+    ],
+    "later_system_prohibits.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"system","subtype":"informational","content":"Safety policy prohibits retry."}'
+    ],
+    "raw_type_error_cf.jsonl": [
+        '{"type":"error","code":"content_filter","message":"Blocked"}'
+    ],
+    "canonical_dot_dash.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2.1"},"content":[]}}'
     ],
     "synthetic_model_no_flag.jsonl": [
         '{"type":"assistant","message":{"model":"<synthetic>","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
@@ -5146,6 +5499,8 @@ with tempfile.TemporaryDirectory() as td:
     p = lambda fn: os.path.join(td, fn)
     # Authorized + route-guaranteed retry: unchanged dispatch to beta-2 (and multi-hop A -> B -> C).
     check("goal-authorized", "RETRY_ACCEPTED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2")
+    check("goal-authorized-with-system-info", "RETRY_ACCEPTED", ["beta-2"], mode="goal", record_path=p("authorized_with_system_info.jsonl"), route_dest="beta-2")
+    check("goal-canonical-dot-dash", "RETRY_ACCEPTED", ["beta-2-1"], mode="goal", record_path=p("canonical_dot_dash.jsonl"), route_dest="beta-2-1", candidates=cands + ["beta-2-1"])
     check("goal-thinking-only", "RETRY_ACCEPTED", ["beta-2"], mode="goal", record_path=p("thinking_only.jsonl"), route_dest="beta-2")
     check("goal-multi-author-outside", "RETRY_ACCEPTED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", author_families=[("author",), ("gamma",)])
     check("goal-second-hop-authorized", "RETRY_ACCEPTED", ["beta-2", "gamma-3"], mode="goal", record_path=p("authorized.jsonl"), route_dest={"beta-2": "beta-2", "gamma-3": "gamma-3"}, retry_outcome={"beta-2": {"status": "refusal", "record_path": p("b_refuses_to_c.jsonl")}, "gamma-3": {"status": "ok", "recorded_models": ["gamma-3"], "verdict": "PASS"}})
@@ -5169,6 +5524,22 @@ with tempfile.TemporaryDirectory() as td:
     check("synthetic-only-refusal-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("synthetic_only_refusal.jsonl"), route_dest="beta-2")
     check("later-synthetic-guardrail-denial", "GATE_UNSATISFIED", [], mode="goal", record_path=p("later_synthetic_denial.jsonl"), route_dest="beta-2")
     check("later-synthetic-text-veto", "GATE_UNSATISFIED", [], mode="goal", record_path=p("later_text_veto.jsonl"), route_dest="beta-2")
+    check("later-nested-error-fallback-false", "GATE_UNSATISFIED", [], mode="goal", record_path=p("later_nested_error_fallback_false.jsonl"), route_dest="beta-2")
+    check("later-camel-fallback-false", "GATE_UNSATISFIED", [], mode="goal", record_path=p("later_camel_fallback_false.jsonl"), route_dest="beta-2")
+    check("later-passive-cannot-retry", "GATE_UNSATISFIED", [], mode="goal", record_path=p("later_passive_cannot_retry.jsonl"), route_dest="beta-2")
+    check("array-stop-reason-refusal-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("array_stop_reason_refusal.jsonl"), route_dest="beta-2")
+    check("array-stop-reason-refusal-interactive", "STOP_INTERACTIVE", [], mode="interactive", record_path=p("array_stop_reason_refusal.jsonl"), route_dest="beta-2")
+    check("sd-non-refusal-type", "GATE_UNSATISFIED", [], mode="goal", record_path=p("sd_non_refusal_type.jsonl"), route_dest="beta-2")
+    check("sd-retry-policy-deny", "GATE_UNSATISFIED", [], mode="goal", record_path=p("sd_retry_policy_deny.jsonl"), route_dest="beta-2")
+    check("two-refusing-models", "GATE_UNSATISFIED", [], mode="goal", record_path=p("two_refusing_models.jsonl"), route_dest="beta-2")
+    check("later-system-prohibits", "GATE_UNSATISFIED", [], mode="goal", record_path=p("later_system_prohibits.jsonl"), route_dest="beta-2")
+    check("raw-type-error-cf-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("raw_type_error_cf.jsonl"), route_dest="beta-2")
+    check("raw-type-error-cf-interactive", "STOP_INTERACTIVE", [], mode="interactive", record_path=p("raw_type_error_cf.jsonl"), route_dest="beta-2")
+    check("stop-details-array-only-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("stop_details_array_only.jsonl"), route_dest="beta-2")
+    check("stop-details-array-only-interactive", "STOP_INTERACTIVE", [], mode="interactive", record_path=p("stop_details_array_only.jsonl"), route_dest="beta-2")
+    check("authorized-then-stop-details-array", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized_then_stop_details_array.jsonl"), route_dest="beta-2")
+    check("whitespace-block-type", "GATE_UNSATISFIED", [], mode="goal", record_path=p("whitespace_block_type.jsonl"), route_dest="beta-2")
+    check("missing-outer-type-tool-use", "GATE_UNSATISFIED", [], mode="goal", record_path=p("missing_outer_type_tool_use.jsonl"), route_dest="beta-2")
     check("synthetic-model-no-flag", "GATE_UNSATISFIED", [], mode="goal", record_path=p("synthetic_model_no_flag.jsonl"), route_dest="beta-2")
     check("malformed-synthetic-flag", "GATE_UNSATISFIED", [], mode="goal", record_path=p("malformed_synthetic_flag.jsonl"), route_dest="beta-2")
     check("earlier-missing-model", "GATE_UNSATISFIED", [], mode="goal", record_path=p("earlier_missing_model.jsonl"), route_dest="beta-2")
@@ -5189,6 +5560,9 @@ with tempfile.TemporaryDirectory() as td:
     check("reverse-prefix-family-collision", "GATE_UNSATISFIED", [], mode="goal", record_path=p("same_family.jsonl"), route_dest="author-2", author_families=["author-pro-1"])
     check("multi-author-family-set-tuples", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", author_families=[("author",), ("beta",)])
     check("multi-author-family-set-strings", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", author_families=["author-1", "beta-1"])
+    check("unknown-author-provenance-str", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", author_families=["author", "UNKNOWN"])
+    check("unknown-author-provenance-tuple", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", author_families=[("author",), ("UNKNOWN",)])
+    check("synthetic-author-provenance", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", author_families=["author", "<synthetic>"])
     check("unmapped-target", "GATE_UNSATISFIED", [], mode="goal", record_path=p("unmapped_target.jsonl"), route_dest="123-model", candidates=cands + ["123-model"])
     check("refusing-model-self", "GATE_UNSATISFIED", [], mode="goal", record_path=p("refusing_self.jsonl"), route_dest="alpha-1", tried=[])
     check("whitespace-recommended", "GATE_UNSATISFIED", [], mode="goal", record_path=p("whitespace_rec.jsonl"), route_dest="   ")
@@ -5197,6 +5571,12 @@ with tempfile.TemporaryDirectory() as td:
     check("host-denial", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", host_deny=True)
     check("normal-no-refusal", "NO_REFUSAL", [], mode="goal", record_path=p("no_refusal.jsonl"), route_dest="beta-2")
     check("non-refusal-rate-limit", "NO_REFUSAL", [], mode="goal", record_path=p("non_refusal_rate_limit.jsonl"), route_dest="beta-2")
+    check("system-info-safety-review-goal", "NO_REFUSAL", [], mode="goal", record_path=p("system_info_safety_review_pass.jsonl"), route_dest="beta-2")
+    check("system-info-safety-review-interactive", "NO_REFUSAL", [], mode="interactive", record_path=p("system_info_safety_review_pass.jsonl"), route_dest="beta-2")
+    check("rate-limit-safety-model-goal", "NO_REFUSAL", [], mode="goal", record_path=p("rate_limit_safety_model.jsonl"), route_dest="beta-2")
+    check("rate-limit-safety-model-interactive", "NO_REFUSAL", [], mode="interactive", record_path=p("rate_limit_safety_model.jsonl"), route_dest="beta-2")
+    check("non-refusal-retry-false-goal", "NO_REFUSAL", [], mode="goal", record_path=p("non_refusal_retry_false.jsonl"), route_dest="beta-2")
+    check("non-refusal-retry-false-interactive", "NO_REFUSAL", [], mode="interactive", record_path=p("non_refusal_retry_false.jsonl"), route_dest="beta-2")
     # Self-test: mutating original_request before dispatch MUST be caught against EXPECTED_REQ_JSON.
     mut_err = verify_run(
         "rewrite-mutation-caught",
@@ -5212,12 +5592,12 @@ with tempfile.TemporaryDirectory() as td:
 
 if errors:
     sys.exit(" ".join(errors))
-print("OK:51")
+print("OK:78")
 T87_PY
   2>&1)
   t87_fx_rc=$?
-  if [ "$t87_fx_rc" -eq 0 ] && [ "$t87_fx_out" = "OK:51" ]; then
-    ok "T87 executable refusal JSONL fixtures: 51/51 scenarios verified via pure-data jq extraction and recording stub"
+  if [ "$t87_fx_rc" -eq 0 ] && [ "$t87_fx_out" = "OK:78" ]; then
+    ok "T87 executable refusal JSONL fixtures: 78/78 scenarios verified via pure-data jq extraction and recording stub"
   else
     bad "T87 executable refusal JSONL fixtures" "rc=$t87_fx_rc out='$t87_fx_out'"
   fi
