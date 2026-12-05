@@ -40,6 +40,7 @@ git -C "$wiki_repo" add --all
 git -C "$wiki_repo" commit -q -m seed
 
 printf '# home\n' > "$source_dir/Home.md"
+printf '%s\n' '- [Home](Home)' '- [首页](Home-zh-CN)' > "$source_dir/_Sidebar.md"
 printf '# 首页\n' > "$source_dir/Home-zh-CN.md"
 printf '# current\n' > "$source_dir/Keep.md"
 printf 'not a wiki page\n' > "$source_dir/ignored.txt"
@@ -53,6 +54,7 @@ GITHUB_OUTPUT="$first_output" "$publisher" "$source_dir" "$wiki_repo" 0123456789
 [[ "$(git -C "$wiki_repo" branch --show-current)" == "master" ]] || fail "publisher changed branch"
 [[ -f "$wiki_repo/Home.md" ]] || fail "publisher omitted a new page"
 [[ -f "$wiki_repo/Home-zh-CN.md" ]] || fail "publisher omitted the Chinese page"
+cmp -s "$source_dir/_Sidebar.md" "$wiki_repo/_Sidebar.md" || fail "publisher did not mirror the shared sidebar exactly"
 [[ "$(<"$wiki_repo/Keep.md")" == "# current" ]] || fail "publisher did not update a page"
 [[ ! -e "$wiki_repo/Stale.md" ]] || fail "publisher retained a deleted page"
 [[ ! -e "$wiki_repo/ignored.txt" ]] || fail "publisher copied a non-Markdown file"

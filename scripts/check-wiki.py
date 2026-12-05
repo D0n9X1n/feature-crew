@@ -8,10 +8,12 @@ checker also runs on scratch copies that have no Git metadata.
 This is not a Markdown parser. It checks a restricted wiki dialect and rejects
 some valid Markdown to keep its rules simple:
 
-- Navigation counts only in two canonical forms: line 3, after a blank line 2,
+- On content pages, navigation counts only in two canonical forms: line 3, after a blank line 2,
   is exactly the language-switch link, labeled with the other language's name;
   and Home links each page at the start of a column-0 "- " bullet whose label
   is plain readable text.
+- Only _Sidebar.md is shared: it has two language disclosures containing task
+  headings and page links. Its restricted markup does not apply to other pages.
 - Code fences open and close at column 0; an indented fence-like line is an
   error, not a guess at container rules.
 - HTML-like text ("<" before a letter, "!", "/", or "?") is rejected anywhere
@@ -187,6 +189,67 @@ def validate_language(path: PurePosixPath, lines: list[str], switch_ok: bool, er
             errors.append(f"{path}:{number}: Chinese text in an English page")
 
 
+def validate_sidebar(wiki: Path, page_stems: set[str], errors: list[str]) -> None:
+    """Check the shared GitHub navigation without exempting any ordinary page."""
+    sidebar = wiki / "_Sidebar.md"
+    if not sidebar.is_file():
+        errors.append("wiki/_Sidebar.md: shared sidebar is missing")
+        return
+    text = sidebar.read_text(encoding="utf-8").strip("\n")
+    # These are the only HTML tags permitted. Keep a blank line after summary
+    # so GitHub parses the following headings and link lists as Markdown.
+    panels = re.findall(r"^<details([^>\n]*)>\n<summary><b>([^<\n]+)</b></summary>\n(.*?)^</details>$",
+                        text, re.M | re.S)
+    if text.count("</details>") < 2:
+        errors.append("wiki/_Sidebar.md: unclosed sidebar section")
+    rebuilt = "\n\n".join(f"<details{attrs}>\n<summary><b>{label}</b></summary>\n{body}</details>"
+                          for attrs, label, body in panels)
+    if len(panels) != 2 or text != rebuilt:
+        errors.append("wiki/_Sidebar.md: unsupported sidebar markup or section structure")
+        return
+
+    layouts = []
+    languages = (("en", "English", "", ("Start here", "How it works", "Contribute")),
+                 ("zh-CN", "简体中文", CHINESE_SUFFIX, ("从这里开始", "工作原理", "参与贡献")))
+    for (attrs, label, body), (lang, title, suffix, headings) in zip(panels, languages):
+        wanted = f' lang="{lang}"' + (" open" if not suffix else "")
+        if attrs != wanted or label != title:
+            state = "expanded" if not suffix else "collapsed"
+            errors.append(f"wiki/_Sidebar.md: {('English' if not suffix else 'Chinese')} section must start {state} with its native summary")
+        if not body.startswith("\n"):
+            errors.append("wiki/_Sidebar.md: blank line after sidebar summary required")
+        groups: list[list[str]] = []
+        titles = []
+        seen: set[str] = set()
+        for line in body.splitlines():
+            if not line:
+                continue
+            if line.startswith("### "):
+                titles.append(line[4:]); groups.append([])
+                continue
+            link = HOME_LINK_PATTERN.fullmatch(line)
+            if not link or RAW_HTML_PATTERN.search(line) or not groups:
+                errors.append(f"wiki/_Sidebar.md: unsupported sidebar markup: {line}")
+                continue
+            target = link[1]
+            if target not in page_stems:
+                errors.append(f"wiki/_Sidebar.md: sidebar target does not exist: {target}")
+            if target.endswith(CHINESE_SUFFIX) != bool(suffix):
+                errors.append(f"wiki/_Sidebar.md: wrong language in sidebar section: {target}")
+            if target in seen:
+                errors.append(f"wiki/_Sidebar.md: duplicate sidebar link: {target}")
+            seen.add(target)
+            groups[-1].append(target.removesuffix(CHINESE_SUFFIX))
+        if tuple(titles) != headings or not all(groups):
+            errors.append(f"wiki/_Sidebar.md: sidebar task headings must be {', '.join(headings)} and contain links")
+        expected = {name for name in page_stems if name.endswith(CHINESE_SUFFIX) == bool(suffix)}
+        for target in sorted(expected - seen):
+            errors.append(f"wiki/_Sidebar.md: missing sidebar link to {target}")
+        layouts.append(groups)
+    if layouts[0] != layouts[1]:
+        errors.append("wiki/_Sidebar.md: sidebar groups or link order differ between languages")
+
+
 def main() -> int:
     """Validate pairing, structure, links, language, and navigation."""
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
@@ -198,10 +261,11 @@ def main() -> int:
     errors: list[str] = []
     for nested in sorted(p for p in wiki.rglob("*.md") if p.parent != wiki):
         errors.append(f"wiki/{nested.relative_to(wiki).as_posix()}: nested Markdown pages are not allowed")
-    pages = sorted(PurePosixPath("wiki", p.name) for p in wiki.glob("*.md") if p.is_file())
+    pages = sorted(PurePosixPath("wiki", p.name) for p in wiki.glob("*.md") if p.is_file() and p.name != "_Sidebar.md")
     if not pages:
         errors.append("wiki: no Markdown pages found")
     page_stems = {path.stem for path in pages}
+    validate_sidebar(wiki, page_stems, errors)
     lines_by_path: dict[PurePosixPath, list[str]] = {}
     for path in pages:
         if not NAME_PATTERN.match(path.stem):
@@ -254,7 +318,7 @@ def main() -> int:
         for error in sorted(errors):
             print(f"check-wiki: {error}", file=sys.stderr)
         return 1
-    print(f"check-wiki: ok ({len(pages)} pages)")
+    print(f"check-wiki: ok ({len(pages)} pages + shared sidebar)")
     return 0
 
 

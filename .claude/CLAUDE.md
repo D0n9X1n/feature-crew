@@ -40,7 +40,7 @@ Feature-Crew changes are **Standard track maximum**. Orchestration (`agents/fc-p
 
 ## Wiki
 
-The wiki is Feature-Crew's documentation center; README.md keeps only an introduction, a quick start, and the features. `wiki/` is the only source of truth for the GitHub wiki: `.github/workflows/publish-wiki.yml` mirrors it there on every push to `main`. Never edit the GitHub wiki directly; browser edits are overwritten on the next publish. Each page is an English `wiki/<Page>.md` plus a Chinese `wiki/<Page>-zh-CN.md` in a separate file. Load only the English wiki pages for routine agent context. A change that alters documented behavior updates `wiki/` in the same PR, in both languages. After merging, confirm the `Publish wiki` run for the merge commit succeeded, or reported no page changes. Link wiki pages by page name and source files by full GitHub URL.
+The wiki is Feature-Crew's documentation center; README.md keeps only an introduction, a quick start, and the features. `wiki/` is the only source of truth for the GitHub wiki: `.github/workflows/publish-wiki.yml` mirrors it there on every push to `main`. Never edit the GitHub wiki directly; browser edits are overwritten on the next publish. `wiki/_Sidebar.md` is shared bilingual navigation. Each content page is an English `wiki/<Page>.md` plus a Chinese `wiki/<Page>-zh-CN.md` in a separate file. Load only the English wiki pages for routine agent context. A change that alters documented behavior updates `wiki/` in the same PR, in both languages. After merging, confirm the `Publish wiki` run for the merge commit succeeded, or reported no page changes. Link wiki pages by page name and source files by full GitHub URL.
 
 ## Layout
 
