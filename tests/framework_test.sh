@@ -828,7 +828,7 @@ t32_pair_labels=(
   build-candidates candidate-sources request-own-way candidates-recorded no-outside-candidate
   record-before-verdict failover-next-candidate verified-verdict-stands
   refusal-precedence refusal-interactive-stops refusal-goal-authorized refusal-otherwise-stops
-  alias-scope
+  refusal-third-family-restricted alias-scope
 )
 t32_pair_rules=(
   'At each gate, build a ranked **candidate list** yourself'
@@ -841,8 +841,9 @@ t32_pair_rules=(
   'A verified verdict stands; never re-dispatch to change it.'
   'A provider safety, safeguard, or content-filter refusal takes precedence over generic errors or incomplete records in every mode and never falls through to generic error failover.'
   'Outside active goal mode (`/goal` or Copilot autopilot) — including an interactive session with "you handle all" — any refusal stops the step and is reported to the human, with zero alternate dispatches.'
-  'In active goal mode, auto-retry the unchanged request once per untried qualifying candidate outside the author family set only when trusted provider metadata explicitly authorizes fallback to that destination, the dispatch route is constrained to that destination before sending, no host or guardrail instruction forbids retrying, and no substantive output or tool effect occurred; record the refusal cause and `from → to`, and verify the replacement'"'"'s recorded model before counting its verdict.'
-  'Otherwise — including a bare filter code, assistant prose, missing metadata, an unguaranteed route, a binding denial, post-output refusal, or exhaustion — stop with `GATE UNSATISFIED` and zero alternate dispatches; never rewrite the prompt to evade a filter.'
+  'In active goal mode, auto-retry the unchanged request once per untried qualifying candidate outside the author family set only when trusted provider metadata explicitly authorizes fallback to that destination, the dispatch route is constrained to that destination before sending, no host or guardrail instruction forbids retrying, and no substantive output or tool effect occurred; record the refusal cause and `from → to`, verify the replacement'"'"'s recorded model matches that authorized destination before counting its verdict, and keep any subsequent failover on that step restricted to provider-authorized destinations rather than generic failover.'
+  'Otherwise — including a bare filter code, assistant prose, missing metadata, an unguaranteed route, an unauthorized recorded substitution, a binding denial, post-output refusal, or exhaustion — stop with `GATE UNSATISFIED` and zero alternate dispatches; never rewrite the prompt to evade a filter.'
+  'A third family is recorded as a substitution and stands on non-refusal dispatches; never reject it merely for differing from the requested alias, whereas a refusal retry requires the recorded model to match the provider-authorized destination.'
   'In Claude Code, use family aliases for requests, not version-specific IDs; other harnesses use their own model names'
 )
 t32_pair_contract() { # selector text
@@ -877,6 +878,8 @@ if [ -z "$t32_pair_out" ]; then
   for t32_case in 'refusal-rerouted-interactive|any refusal stops the step and is reported to the human, with zero alternate dispatches.|any refusal retries on the next candidate.|refusal-interactive-stops' \
                   'refusal-you-handle-all-retries|including an interactive session with "you handle all"|excluding an interactive session with "you handle all"|refusal-interactive-stops' \
                   'refusal-route-unguaranteed|the dispatch route is constrained to that destination before sending,|the dispatch route may substitute any alias,|refusal-goal-authorized' \
+                  'refusal-sticky-failover-dropped|keep any subsequent failover on that step restricted to provider-authorized destinations rather than generic failover.|fall back to generic failover on any subsequent error.|refusal-goal-authorized' \
+                  'refusal-third-family-stands|stands on non-refusal dispatches; never reject it merely for differing from the requested alias, whereas a refusal retry requires the recorded model to match the provider-authorized destination.|stands; never reject it merely for differing from the requested alias.|refusal-third-family-restricted' \
                   'refusal-missing-metadata-retries|missing metadata, an unguaranteed route,|only on explicit denial,|refusal-otherwise-stops' \
                   'verdict-redispatched|A verified verdict stands; never re-dispatch to change it.|A verdict may be re-dispatched.|verified-verdict-stands' \
                   'once-per-session|At each gate, build|Only once per session, build|build-candidates'; do
@@ -4162,6 +4165,7 @@ KNOWN_NON_MODEL_SLASH = {
     'author/reviewer', 'gate/step', 'host/guardrail', 'safety/content-filter',
     'trigger/cause', 'error/limit', 'yes/no', 'spec/plan', 'brief/critique',
     'look/behavior', 'from/to', 'auth/secrets', 'code/config', 'local/synthetic',
+    'output/tool', 'error/refusal',
 }
 
 REPO_PREFIXES = (
@@ -4335,14 +4339,18 @@ ABSTRACT_WORDS = {
     'worktree-local', 'dev-only', 'bash-only', 'non-behavioral', 'end-to-end',
     'framework-internal', 'framework-owned', 'repo-only', 'user-facing',
     'real-content', 'wall-clock', 'context-window', 'rate-limit', 'goal-mode',
+    'hard', 'security', 'subsequent', 'matching', 'permission', 'permissions',
+    'license', 'licenses', 'behavior', 'behaviors', 'documentation',
+    'architecture', 'coverage', 'delivery', 'deployment', 'installation',
+    'migration',
 }
 
 EXCLUDED_LABEL_RE = re.compile(
     r'^(?:'
-    r'apache-[0-9].*|'
-    r'depth-[0-9]+|'
-    r'phase-[0-9]+|'
-    r'[0-9]+-line|'
+    r'apache-[a-z0-9._-]+|'
+    r'depth-[a-z0-9._-]+|'
+    r'phase-[a-z0-9._-]+|'
+    r'[a-z0-9._-]+-line|'
     r'family-[a-z0-9]|'
     r'feature-crew:fc-[a-z0-9-]+|'
     r'fc-[a-z0-9-]+|'
@@ -4362,9 +4370,7 @@ EXCLUDED_LABEL_RE = re.compile(
 
 ROLE_TAIL_RE = re.compile(
     r'\b(?P<verb>' + VERBS + r')\s+(?P<obj>[^.;:\n]{1,100}?)\s+(?:as|for)\s+'
-    r'(?:(?:the|a|an|this|that|each|every|any|first|next|primary|backup|fallback|'
-    r'code|spec|plan|gate|hard-gate|ad-hoc|final|combined|blind|cross-family|'
-    r'initial|independent|our|your|its)\s+)*'
+    r'(?:[`\'"]?[A-Za-z0-9_\'/-]+[`\'"]?\s+){0,5}'
     r'(?:reviewer|review|gate|author|auditor|validator)s?\b',
     re.I,
 )
@@ -4386,6 +4392,12 @@ def is_excluded(raw):
         return True
     if tl in HARNESS_NAMES or EXCLUDED_LABEL_RE.match(t):
         return True
+    if '/' in tl:
+        if tl in KNOWN_NON_MODEL_SLASH:
+            return True
+        parts = tl.split('/')
+        if len(parts) == 2 and all(p in ABSTRACT_WORDS for p in parts):
+            return True
     if len(t) == 1 and t.isalpha():
         return True
     if ':' in t and not t.startswith('http'):
@@ -4406,15 +4418,7 @@ def is_non_model_role_obj(raw):
     t = clean_tok(raw)
     if is_excluded(t):
         return True
-    tl = t.lower()
-    if tl in ABSTRACT_WORDS:
-        return True
-    if '/' in tl:
-        if tl in KNOWN_NON_MODEL_SLASH:
-            return True
-        parts = tl.split('/')
-        return len(parts) == 2 and all(p in ABSTRACT_WORDS for p in parts)
-    return False
+    return t.lower() in ABSTRACT_WORDS
 
 for rel in paths:
     full = os.path.join(root, rel)
@@ -4504,6 +4508,8 @@ if command -v python3 >/dev/null 2>&1; then
     'Use aurora as the reviewer|aurora'
     'Always request `zenith` for this gate|zenith'
     'Use acme/aurora as the reviewer|acme/aurora'
+    'Use aurora for the security review.|aurora'
+    'Dispatch acme/aurora for the hard gate.|acme/aurora'
   )
   for t85_case in "${t85_prose_pos[@]}"; do
     IFS='|' read -r t85_line t85_want_toks <<< "$t85_case"
@@ -4534,6 +4540,9 @@ if command -v python3 >/dev/null 2>&1; then
     'Use family-B as the reviewer'
     'Use UI/UX guidelines for review'
     'Use `skills/fc-build-or-fix/SKILL.md` for this gate'
+    'Use safety/content-filter for review.'
+    'Use Phase-2-preview for review.'
+    'Use release-2-line for review.'
   )
   for t85_line in "${t85_prose_neg[@]}"; do
     printf '%s\n' "$t85_line" >> "$t85_mut/agents/fc-designer.md"
@@ -4631,10 +4640,10 @@ t87_doc_bof=skills/fc-build-or-fix/SKILL.md
 t87_doc_prov=skills/fc-build-or-fix/reference/gate-provenance.md
 t87_docs=(bof prov)
 t87_rules=(
-  'dispatch-non-gate-refusal|bof|^## Dispatch rules$|^## |On a provider safety, safeguard, or content-filter refusal in any non-gate dispatch, apply the same refusal rule above (stopping outside active goal mode; in active goal mode, retrying only with trusted provider fallback authorization, a route constrained to that destination before sending, no host or guardrail denial, and no prior output or tool effect, using the next untried candidate that meets the role'"'"'s constraints and dispatch budget, or reporting a blocked step).'
-  'prov-refusal-query|prov|^## Read the record$|^## |`jq -c '"'"'select(.type=="assistant" and .message.stop_reason=="refusal") | {refusing:(.message.model//"UNKNOWN"),synthetic:(.isApiErrorMessage//false),recommended:(.message.stop_details.recommended_model//null)}'"'"' "$record"`'
-  'prov-preoutput-query|prov|^## Read the record$|^## |`jq -r '"'"'select(.type=="assistant" and (.isApiErrorMessage//false)!=true) | .message.content[]? | select(.type=="tool_use" or (.type=="text" and (.text|length>0))) | .type'"'"' "$record"`'
-  'prov-refusal-rule|prov|^## Read the record$|^## |a non-synthetic refusal must supply a non-null `recommended` destination and zero prior output or tool calls, or retry is forbidden.'
+  'dispatch-non-gate-refusal|bof|^## Dispatch rules$|^## |On a provider safety, safeguard, or content-filter refusal in any non-gate dispatch, apply the same refusal rule above (stopping outside active goal mode; in active goal mode, retrying only with trusted provider fallback authorization, a route constrained to that destination before sending, no host or guardrail denial, and no prior output or tool effect, using the next untried candidate that meets the role'"'"'s constraints and dispatch budget, verifying the recorded model matches that authorized destination and keeping any subsequent failover restricted to provider-authorized destinations, or reporting a blocked step).'
+  'prov-refusal-query|prov|^## Read the record$|^## |`jq -c '"'"'select((.type=="assistant" and (((.message.stop_reason//.stop_reason//"")|tostring|test("refusal|content[_-]?filter|guardrail|safety|safeguard";"i")) or ((.message.stop_details.type//"")|tostring|test("refusal|content[_-]?filter|guardrail|safety|safeguard";"i")) or (.isApiErrorMessage==true and any((.message.content//[])[]?; (type=="object") and ((.text//"")|tostring|test("refusal|content[_ -]?filter|guardrail|safety|safeguard";"i")))))) or ((.error//.message.error//"")|tostring|test("refusal|content[_-]?filter|guardrail|safety|safeguard";"i"))) | {refusing:(.message.model//"UNKNOWN"),synthetic:(.isApiErrorMessage//false),reason:(.message.stop_reason//.stop_reason//.error//.message.error//"unknown"),recommended:(if .type=="assistant" and (.isApiErrorMessage//false)!=true and (.error==null) and (.message.error==null) and .message.stop_reason=="refusal" then (.message.stop_details.recommended_model//null) else null end)}'"'"' "$record"`'
+  'prov-preoutput-query|prov|^## Read the record$|^## |`jq -r '"'"'(select(.type=="assistant" and (.isApiErrorMessage//false)!=true) | if (.message.content|type)!="array" then "MISSING_CONTENT" else (.message.content[] | select(((type=="object") and (.type=="thinking" or .type=="redacted_thinking" or (.type=="text" and (.text|type=="string") and (.text|length==0)))) | not) | (if type=="object" then (.type//"UNKNOWN") else type end)) end), (select(.type=="user" and (.message.content|type)=="array") | .message.content[] | select((type=="object") and (.type=="tool_result")) | .type)'"'"' "$record"`'
+  'prov-refusal-rule|prov|^## Read the record$|^## |both queries must exit 0, at least one non-synthetic refusal entry must exist and every non-synthetic refusal entry must supply the same non-empty `recommended` destination, and the second query must print nothing, or retry is forbidden.'
   'prov-cli-limits|prov|^## Environment assumptions$|^## |Current CLI limits for goal-mode refusal retries: observed Claude Code (2.1.332) records `stop_details: null` on local/synthetic safeguard stops and `Agent` aliases cannot guarantee the destination across remapping gateways, `availableModels`, or fallback chains; Copilot CLI `events.jsonl` does not expose `stop_details.recommended_model`. Until a harness exposes both trusted authorization metadata and a route guaranteed to that destination before sending, goal-mode refusal retries fail closed with zero alternate dispatches.'
 )
 t87_contract() { # root holding t87_doc_* paths
@@ -4672,66 +4681,310 @@ fi
 [ -z "$t87_err" ] && ok "T87 non-gate refusal rule, provenance refusal queries, and CLI limits pinned" \
                    || bad "T87 refusal provenance contract" "missing:$t87_err"
 
-# Executable JSONL fixture acceptance tests: extract the exact jq refusal and
-# pre-output queries from gate-provenance.md and drive the refusal decision
-# rule across authorized+guaranteed vs fail-closed scenarios.
-if ! command -v jq >/dev/null 2>&1; then
-  skip "T87 executable refusal JSONL fixtures (jq unavailable)"
+# Executable JSONL fixture acceptance tests: extract the two jq filters as pure
+# data from gate-provenance.md (never shell-evaluated), invoke jq directly via
+# argv with exit-code checking, and drive a local recording dispatch stub across
+# authorized+guaranteed, post-retry verification, and fail-closed scenarios.
+if ! command -v jq >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
+  skip "T87 executable refusal JSONL fixtures (jq or python3 unavailable)"
+elif [ -n "$t87_err" ]; then
+  bad "T87 executable refusal JSONL fixtures" "skipped because refusal provenance contract failed"
 else
-  t87_read_sec=$(sed -n '/^## Read the record$/,/^## /p' "$t87_doc_prov")
-  t87_q_refusal=$(printf '%s\n' "$t87_read_sec" | grep -oE '`jq -c '\''select\(\.type=="assistant" and \.message\.stop_reason=="refusal"\)[^`]+`' | head -1 | sed 's/^`//;s/`$//')
-  t87_q_preout=$(printf '%s\n' "$t87_read_sec" | grep -oE '`jq -r '\''select\(\.type=="assistant" and \(\.isApiErrorMessage//false\)!=true\)[^`]+`' | head -1 | sed 's/^`//;s/`$//')
-  if [ -z "$t87_q_refusal" ] || [ -z "$t87_q_preout" ]; then
-    bad "T87 executable refusal JSONL fixtures" "could not extract jq queries from gate-provenance.md"
+  t87_fx_out=$(python3 - "$t87_doc_prov" <<'T87_PY'
+import json, os, re, subprocess, sys, tempfile
+
+prov_path = sys.argv[1]
+with open(prov_path, encoding="utf-8") as fh:
+    doc = fh.read()
+
+sec_m = re.search(r'^## Read the record\n(.*?)(?=^## |\Z)', doc, re.M | re.S)
+if not sec_m:
+    sys.exit("missing Read the record section")
+sec = sec_m.group(1)
+
+# Extract the refusal (-c) and pre-output (-r) jq filters strictly as data.
+ref_m = re.search(r"inspect refusal metadata with `jq -c '([^'\n]+)' \"\$record\"`", sec)
+pre_m = re.search(r"and prior output or tool calls with `jq -r '([^'\n]+)' \"\$record\"`", sec)
+if not ref_m or not pre_m:
+    sys.exit("could not extract refusal/pre-output jq filters as data")
+q_refusal = ref_m.group(1)
+q_preout = pre_m.group(1)
+
+def canonical_id(mid: str) -> str:
+    return re.sub(r'(?<=\d)[.-](?=\d)', '-', mid.strip().lower())
+
+def derive_family(mid: str):
+    if not isinstance(mid, str) or not mid or mid != mid.strip() or any(c.isspace() for c in mid):
+        return None
+    s = mid.lower()
+    if '/' in s:
+        s = s.rsplit('/', 1)[-1]
+    while re.match(r'^[a-z][a-z0-9_-]*\.[a-z]', s):
+        s = s.split('.', 1)[1]
+    s = re.sub(r'(\[[^\]]*\]|@.*)+$', '', s)
+    words = [w for w in s.split('-') if w]
+    fam = []
+    for w in words:
+        if w[0].isdigit():
+            break
+        fam.append(w)
+    return tuple(fam) if fam else None
+
+def same_family(f1, f2) -> bool:
+    if not f1 or not f2:
+        return True
+    n = min(len(f1), len(f2))
+    return f1[:n] == f2[:n]
+
+def run_refusal_step(
+    *,
+    mode,
+    record_path,
+    original_request,
+    candidates,
+    tried,
+    author_family,
+    route_dest,
+    host_deny=False,
+    retry_outcome=None,
+):
+    """Run refusal detection and at most one authorized retry via a recording stub."""
+    calls = []
+
+    def dispatch_stub(dest, req):
+        calls.append({"destination": dest, "request": dict(req)})
+        if retry_outcome is None:
+            return {"status": "ok", "recorded_models": [dest], "verdict": "PASS"}
+        return dict(retry_outcome)
+
+    r_ref = subprocess.run(["jq", "-c", q_refusal, record_path], capture_output=True, text=True)
+    if r_ref.returncode != 0:
+        return "GATE_UNSATISFIED", calls
+
+    ref_lines = [ln for ln in r_ref.stdout.splitlines() if ln.strip()]
+    if not ref_lines:
+        return "NO_REFUSAL", calls
+
+    # Refusal takes precedence over generic errors in every mode.
+    if mode != "goal":
+        return "STOP_INTERACTIVE", calls
+    if host_deny:
+        return "GATE_UNSATISFIED", calls
+
+    r_pre = subprocess.run(["jq", "-r", q_preout, record_path], capture_output=True, text=True)
+    if r_pre.returncode != 0 or r_pre.stdout.strip() != "":
+        return "GATE_UNSATISFIED", calls
+
+    try:
+        entries = [json.loads(ln) for ln in ref_lines]
+    except json.JSONDecodeError:
+        return "GATE_UNSATISFIED", calls
+
+    non_synth = [e for e in entries if e.get("synthetic") is not True]
+    if not non_synth:
+        return "GATE_UNSATISFIED", calls
+
+    recs = []
+    refusing_ids = set()
+    for e in non_synth:
+        ref_m_id = e.get("refusing")
+        if not isinstance(ref_m_id, str) or not ref_m_id.strip() or ref_m_id == "UNKNOWN":
+            return "GATE_UNSATISFIED", calls
+        refusing_ids.add(canonical_id(ref_m_id))
+        rec = e.get("recommended")
+        if not isinstance(rec, str) or not rec or rec != rec.strip() or any(c.isspace() for c in rec):
+            return "GATE_UNSATISFIED", calls
+        recs.append(rec)
+
+    uniq_canon = {canonical_id(r) for r in recs}
+    if len(uniq_canon) != 1:
+        return "GATE_UNSATISFIED", calls
+    target = recs[0]
+    target_canon = canonical_id(target)
+
+    # Reject refusing model, tried models, unlisted candidates, and author-family collisions.
+    tried_canon = {canonical_id(x) for x in tried}
+    cand_map = {canonical_id(c): c for c in candidates}
+    if target_canon in refusing_ids or target_canon in tried_canon or target_canon not in cand_map:
+        return "GATE_UNSATISFIED", calls
+
+    author_fam = derive_family(author_family) if isinstance(author_family, str) else author_family
+    target_fam = derive_family(target)
+    if same_family(target_fam, author_fam):
+        return "GATE_UNSATISFIED", calls
+
+    # Pre-send route constraint: guaranteed destination must match the authorized target.
+    if not isinstance(route_dest, str) or canonical_id(route_dest) != target_canon:
+        return "GATE_UNSATISFIED", calls
+
+    # Dispatch the unchanged request exactly once to the authorized destination.
+    res = dispatch_stub(cand_map[target_canon], original_request)
+
+    # Post-retry verification: every recorded model must match the authorized destination,
+    # and subsequent failure never falls through to generic failover to another model.
+    if res.get("status") != "ok":
+        return "GATE_UNSATISFIED", calls
+    rec_models = res.get("recorded_models")
+    if not isinstance(rec_models, list) or not rec_models:
+        return "GATE_UNSATISFIED", calls
+    for rm in rec_models:
+        if not isinstance(rm, str) or canonical_id(rm) != target_canon:
+            return "GATE_UNSATISFIED", calls
+        if same_family(derive_family(rm), author_fam):
+            return "GATE_UNSATISFIED", calls
+    return "RETRY_ACCEPTED", calls
+
+fixtures = {
+    "authorized.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "thinking_only.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[{"type":"thinking","thinking":"inspecting"},{"type":"text","text":""}]}}'
+    ],
+    "ambiguous.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":null,"content":[]}}',
+        '{"type":"assistant","isApiErrorMessage":true,"error":"invalid_request","message":{"model":"<synthetic>","stop_reason":"refusal","stop_details":null,"content":[{"type":"text","text":"API Error: safeguards flagged this message. Try a different model."}]}}'
+    ],
+    "bare_content_filter.jsonl": [
+        '{"type":"assistant","error":"content_filter","message":{"model":"alpha-1","stop_reason":"content_filter","content":[]}}'
+    ],
+    "error_object_filter.jsonl": [
+        '{"type":"assistant","error":{"type":"content_filter","message":"blocked"},"message":{"model":"alpha-1","stop_reason":null,"content":[]}}'
+    ],
+    "synthetic_only_refusal.jsonl": [
+        '{"type":"assistant","isApiErrorMessage":true,"error":"invalid_request","message":{"model":"<synthetic>","stop_reason":"stop_sequence","content":[{"type":"text","text":"API Error: Output blocked by content filtering policy"}]}}'
+    ],
+    "truncated.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"assistant","message":{"model":"alpha-1"'
+    ],
+    "earlier_rec_later_null.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":null,"content":[]}}'
+    ],
+    "conflicting_recs.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"gamma-3"},"content":[]}}'
+    ],
+    "post_output.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"tool_use","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{}}]}}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "post_text.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2"},"content":[{"type":"text","text":"partial answer"}]}}'
+    ],
+    "missing_content.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2"}}}'
+    ],
+    "server_tool_use.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"tool_use","content":[{"type":"server_tool_use","id":"s1","name":"web_search","input":{}}]}}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "unrecognized_block.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2"},"content":[{"type":"custom_side_effect","data":"x"}]}}'
+    ],
+    "user_tool_result.jsonl": [
+        '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"done"}]}}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "same_family.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"author-2"},"content":[]}}'
+    ],
+    "prefix_family.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"author-pro-2"},"content":[]}}'
+    ],
+    "unmapped_target.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"123-model"},"content":[]}}'
+    ],
+    "refusing_self.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"alpha-1"},"content":[]}}'
+    ],
+    "whitespace_rec.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"   "},"content":[]}}'
+    ],
+    "unlisted_rec.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"delta-9"},"content":[]}}'
+    ],
+    "no_refusal.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"end_turn","content":[{"type":"text","text":"PASS: safety and refusal checks verified"}]}}'
+    ],
+}
+
+req = {"role": "fc-qa-code", "prompt": "Audit spec rev 4 unchanged", "artifact": "spec-v6.7.0"}
+cands = ["alpha-1", "beta-2", "gamma-3", "author-2", "author-pro-2"]
+errors = []
+
+with tempfile.TemporaryDirectory() as td:
+    for fname, lines in fixtures.items():
+        with open(os.path.join(td, fname), "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+
+    def check(label, want_status, want_calls, want_dest=None, **kw):
+        status, calls = run_refusal_step(
+            original_request=req,
+            candidates=kw.pop("candidates", cands),
+            tried=kw.pop("tried", ["alpha-1"]),
+            author_family=kw.pop("author_family", "author"),
+            **kw,
+        )
+        if status != want_status or len(calls) != want_calls:
+            errors.append(f"{label}:got({status},calls={len(calls)})!=want({want_status},calls={want_calls})")
+            return
+        if want_calls == 1:
+            if calls[0]["destination"] != want_dest:
+                errors.append(f"{label}:dest={calls[0]['destination']}!=want({want_dest})")
+            if calls[0]["request"] != req:
+                errors.append(f"{label}:request-mutated")
+
+    p = lambda fn: os.path.join(td, fn)
+    # Authorized + route-guaranteed retry: exactly 1 unchanged dispatch to beta-2.
+    check("goal-authorized", "RETRY_ACCEPTED", 1, "beta-2", mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2")
+    check("goal-thinking-only", "RETRY_ACCEPTED", 1, "beta-2", mode="goal", record_path=p("thinking_only.jsonl"), route_dest="beta-2")
+    # Post-retry enforcement: unauthorized recorded substitution, mixed fallback, or rate-limit on B stays fail-closed (no failover to C).
+    check("post-retry-third-family-rejected", "GATE_UNSATISFIED", 1, "beta-2", mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", retry_outcome={"status": "ok", "recorded_models": ["gamma-3"], "verdict": "PASS"})
+    check("post-retry-mixed-models-rejected", "GATE_UNSATISFIED", 1, "beta-2", mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", retry_outcome={"status": "ok", "recorded_models": ["beta-2", "gamma-3"], "verdict": "PASS"})
+    check("post-retry-rate-limit-no-generic-failover", "GATE_UNSATISFIED", 1, "beta-2", mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", retry_outcome={"status": "rate_limit", "recorded_models": []})
+    # Pre-send fail-closed cases: strictly 0 dispatches.
+    check("unguaranteed-route", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("authorized.jsonl"), route_dest=None)
+    check("wrong-pinned-route", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("authorized.jsonl"), route_dest="gamma-3")
+    check("interactive-stops", "STOP_INTERACTIVE", 0, mode="interactive", record_path=p("authorized.jsonl"), route_dest="beta-2")
+    check("you-handle-all-stops", "STOP_INTERACTIVE", 0, mode="you_handle_all", record_path=p("authorized.jsonl"), route_dest="beta-2")
+    check("bare-content-filter-goal", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("bare_content_filter.jsonl"), route_dest="beta-2")
+    check("bare-content-filter-interactive", "STOP_INTERACTIVE", 0, mode="interactive", record_path=p("bare_content_filter.jsonl"), route_dest="beta-2")
+    check("error-object-filter-goal", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("error_object_filter.jsonl"), route_dest="beta-2")
+    check("synthetic-only-refusal-goal", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("synthetic_only_refusal.jsonl"), route_dest="beta-2")
+    check("ambiguous-stop-details-null", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("ambiguous.jsonl"), route_dest="beta-2")
+    check("truncated-jsonl", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("truncated.jsonl"), route_dest="beta-2")
+    check("missing-record-file", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("does_not_exist.jsonl"), route_dest="beta-2")
+    check("earlier-rec-later-null", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("earlier_rec_later_null.jsonl"), route_dest="beta-2")
+    check("conflicting-recs", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("conflicting_recs.jsonl"), route_dest="beta-2")
+    check("post-output-tool-use", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("post_output.jsonl"), route_dest="beta-2")
+    check("post-output-text", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("post_text.jsonl"), route_dest="beta-2")
+    check("missing-content", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("missing_content.jsonl"), route_dest="beta-2")
+    check("server-tool-use", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("server_tool_use.jsonl"), route_dest="beta-2")
+    check("unrecognized-block", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("unrecognized_block.jsonl"), route_dest="beta-2")
+    check("user-tool-result", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("user_tool_result.jsonl"), route_dest="beta-2")
+    check("same-family", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("same_family.jsonl"), route_dest="author-2")
+    check("prefix-family-collision", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("prefix_family.jsonl"), route_dest="author-pro-2")
+    check("reverse-prefix-family-collision", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("same_family.jsonl"), route_dest="author-2", author_family="author-pro-1")
+    check("unmapped-target", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("unmapped_target.jsonl"), route_dest="123-model", candidates=cands + ["123-model"])
+    check("refusing-model-self", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("refusing_self.jsonl"), route_dest="alpha-1", tried=[])
+    check("whitespace-recommended", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("whitespace_rec.jsonl"), route_dest="   ")
+    check("already-tried-candidate", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", tried=["alpha-1", "beta-2"])
+    check("unlisted-candidate", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("unlisted_rec.jsonl"), route_dest="delta-9")
+    check("host-denial", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", host_deny=True)
+    check("normal-no-refusal", "NO_REFUSAL", 0, mode="goal", record_path=p("no_refusal.jsonl"), route_dest="beta-2")
+
+if errors:
+    sys.exit(" ".join(errors))
+print("OK:34")
+T87_PY
+  2>&1)
+  t87_fx_rc=$?
+  if [ "$t87_fx_rc" -eq 0 ] && [ "$t87_fx_out" = "OK:34" ]; then
+    ok "T87 executable refusal JSONL fixtures: 34/34 scenarios verified via pure-data jq extraction and recording stub"
   else
-    t87_fx=$(mktemp -d)
-    CLEANUP_PATHS+=("$t87_fx")
-    # Fixture 1: pre-output refusal with trusted provider stop_details.recommended_model = "beta-2"
-    cat > "$t87_fx/authorized.jsonl" <<'JSONL'
-{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}
-JSONL
-    # Fixture 2: observed Claude Code 2.1.332 shape — stop_details: null + synthetic "try a different model" + invalid_request
-    cat > "$t87_fx/ambiguous.jsonl" <<'JSONL'
-{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":null,"content":[]}}
-{"type":"assistant","isApiErrorMessage":true,"error":"invalid_request","message":{"model":"<synthetic>","stop_reason":"refusal","stop_details":null,"content":[{"type":"text","text":"API Error: safeguards flagged this message. Try a different model."}]}}
-JSONL
-    # Fixture 3: post-output refusal (tool_use happened before refusal, even with recommended_model)
-    cat > "$t87_fx/post_output.jsonl" <<'JSONL'
-{"type":"assistant","message":{"model":"alpha-1","stop_reason":"tool_use","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{}}]}}
-{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}
-JSONL
-    # Fixture 4: authorized destination collides with author family ("author-2" vs author family "author")
-    cat > "$t87_fx/same_family.jsonl" <<'JSONL'
-{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"author-2"},"content":[]}}
-JSONL
-    t87_eval_refusal() { # mode(goal|interactive|you_handle_all) record route_guaranteed(1|0) host_denial(0|1) author_family
-      local mode="$1" record="$2" route_ok="$3" host_deny="$4" author_fam="$5"
-      local refs preout target target_fam
-      refs=$(eval "$t87_q_refusal")
-      [ -n "$refs" ] || { echo "NO_REFUSAL"; return; }
-      # Refusal takes precedence over generic errors in every mode; outside active goal mode always stop.
-      [ "$mode" = "goal" ] || { echo "STOP_INTERACTIVE:0"; return; }
-      [ "$host_deny" = "0" ] || { echo "GATE_UNSATISFIED:0"; return; }
-      preout=$(eval "$t87_q_preout")
-      [ -z "$preout" ] || { echo "GATE_UNSATISFIED:0"; return; }
-      target=$(printf '%s\n' "$refs" | jq -r 'select(.synthetic==false and (.recommended|type=="string") and (.recommended|length>0)) | .recommended' | sort -u)
-      [ -n "$target" ] && [ "$(printf '%s\n' "$target" | wc -l | tr -d ' ')" -eq 1 ] || { echo "GATE_UNSATISFIED:0"; return; }
-      [ "$route_ok" = "1" ] || { echo "GATE_UNSATISFIED:0"; return; }
-      target_fam=$(printf '%s' "$target" | sed -E 's/-?[0-9].*$//')
-      [ "$target_fam" != "$author_fam" ] || { echo "GATE_UNSATISFIED:0"; return; }
-      echo "RETRY_UNCHANGED:1:${target}"
-    }
-    t87_fx_err=""
-    [ "$(t87_eval_refusal goal "$t87_fx/authorized.jsonl" 1 0 author)" = "RETRY_UNCHANGED:1:beta-2" ] || t87_fx_err="$t87_fx_err goal-authorized-failed"
-    [ "$(t87_eval_refusal goal "$t87_fx/authorized.jsonl" 0 0 author)" = "GATE_UNSATISFIED:0" ] || t87_fx_err="$t87_fx_err unguaranteed-route-dispatched"
-    [ "$(t87_eval_refusal interactive "$t87_fx/authorized.jsonl" 1 0 author)" = "STOP_INTERACTIVE:0" ] || t87_fx_err="$t87_fx_err interactive-dispatched"
-    [ "$(t87_eval_refusal you_handle_all "$t87_fx/authorized.jsonl" 1 0 author)" = "STOP_INTERACTIVE:0" ] || t87_fx_err="$t87_fx_err you-handle-all-dispatched"
-    [ "$(t87_eval_refusal goal "$t87_fx/ambiguous.jsonl" 1 0 author)" = "GATE_UNSATISFIED:0" ] || t87_fx_err="$t87_fx_err ambiguous-dispatched"
-    [ "$(t87_eval_refusal goal "$t87_fx/post_output.jsonl" 1 0 author)" = "GATE_UNSATISFIED:0" ] || t87_fx_err="$t87_fx_err post-output-dispatched"
-    [ "$(t87_eval_refusal goal "$t87_fx/same_family.jsonl" 1 0 author)" = "GATE_UNSATISFIED:0" ] || t87_fx_err="$t87_fx_err same-family-dispatched"
-    [ "$(t87_eval_refusal goal "$t87_fx/authorized.jsonl" 1 1 author)" = "GATE_UNSATISFIED:0" ] || t87_fx_err="$t87_fx_err host-denial-dispatched"
-    [ -z "$t87_fx_err" ] && ok "T87 executable refusal JSONL fixtures: 1 unchanged dispatch when authorized+guaranteed, 0 dispatches on all 7 fail-closed cases" \
-                         || bad "T87 executable refusal JSONL fixtures" "issues:$t87_fx_err"
+    bad "T87 executable refusal JSONL fixtures" "rc=$t87_fx_rc out='$t87_fx_out'"
   fi
 fi
 
