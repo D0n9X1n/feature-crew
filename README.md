@@ -1,4 +1,4 @@
-# Feature-Crew
+# <img src=".claude-plugin/icon.png" width="48" height="48" alt=""> Feature-Crew
 
 [![Release](https://img.shields.io/github/v/release/D0n9X1n/feature-crew?sort=semver)](https://github.com/D0n9X1n/feature-crew/releases/latest) [![CI](https://github.com/D0n9X1n/feature-crew/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/D0n9X1n/feature-crew/actions/workflows/test.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) [![Docs](https://img.shields.io/badge/docs-wiki-blue)](https://github.com/D0n9X1n/feature-crew/wiki) [![Claude Code](https://img.shields.io/badge/Claude%20Code-%E2%89%A52.1.251-D97757)](https://code.claude.com/docs) [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey)](https://github.com/D0n9X1n/feature-crew/wiki/Usage)
 

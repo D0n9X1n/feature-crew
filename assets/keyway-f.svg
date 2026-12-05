@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 32 32" role="img" aria-labelledby="title">
+  <title id="title">Keyway F: three fitted bands around an open F</title>
+  <g fill="#368188">
+    <path d="M2 8L8 2H29L23 8H9L2 15Z"/>
+    <path d="M2 18L10 10V25H14L9 30H2Z"/>
+    <path d="M30 4V23L23 30H12L17 25H14V20H21V16H14V12H24V10Z"/>
+  </g>
+</svg>

@@ -27,7 +27,7 @@ Read the artifact yourself. A description of a change is not the change.
 
 Two or three, matched to the artifact. More lenses produce longer reports, not better ones.
 
-- **Correctness** — does it do what it claims? Off-by-one, null paths, error handling, race conditions.
+- **Correctness** — does it do what it claims? Off-by-one, null paths, error handling, race conditions. For a changed data contract, apply the downstream-reader check in [QA code](../../agents/fc-qa-code.md).
 - **Spec compliance** — every stated requirement implemented and tested? Anything built that nobody asked for?
 - **Maintainability** — could a stranger change this safely in six months?
 - **Test quality** — do the tests verify behavior or mocks? Would they catch a regression?

@@ -69,6 +69,8 @@ FC_STRICT=1 bash tests/framework_test.sh
 claude plugin eval . --scaffold --allow-tools Edit Write "Bash(python3 *)" --runs 2 --max-cost-usd 5 --no-publish
 ```
 
+两个路由用例使用相同的注册规则。请求修改规则时应调用 `fc-build-or-fix`；仅询问现有规则时应正确作答，不调用该技能。只在本地运行这两个用例：`claude plugin eval . --tag routing --ablation none --runs 2 --concurrency 1 --max-cost-usd 2 --no-publish`。除检查回答外，还要检查工具调用的评分。真实模型试验与 CI 的离线评分器和安全的发布版本读取方复现测试分开运行。
+
 ## 目录结构
 
 ```text
