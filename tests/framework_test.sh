@@ -4176,8 +4176,16 @@ REPO_PREFIXES = (
 )
 
 FILE_EXTS = (
-    '.md', '.sh', '.json', '.jsonl', '.py', '.ts', '.js', '.ps1', '.yml',
-    '.yaml', '.txt', '.tsv', '.html', '.css', '.svg', '.sha256',
+    '.md', '.sh', '.json', '.jsonl', '.py', '.ts', '.js', '.jsx', '.tsx',
+    '.mjs', '.cjs', '.ps1', '.yml', '.yaml', '.txt', '.tsv', '.csv', '.html',
+    '.css', '.svg', '.sha256', '.pdf', '.png', '.jpg', '.jpeg', '.gif',
+    '.webp', '.ico', '.xml', '.toml', '.ini', '.cfg', '.conf', '.env', '.log',
+    '.lock', '.zip', '.tar', '.gz', '.tgz', '.docx', '.xlsx', '.pptx',
+    '.diff', '.patch', '.sql', '.rb', '.go', '.rs', '.java', '.cpp', '.hpp',
+    '.cs', '.php', '.swift', '.kt', '.bat', '.cmd', '.zsh', '.fish', '.pem',
+    '.crt', '.key', '.wasm', '.bin', '.exe', '.dmg', '.pkg', '.map', '.out',
+    '.tmp', '.bak', '.rtf', '.odt', '.mp4', '.mp3', '.wav', '.mov', '.woff',
+    '.woff2', '.ttf', '.otf',
 )
 
 HARNESS_NAMES = {
@@ -4342,7 +4350,34 @@ ABSTRACT_WORDS = {
     'hard', 'security', 'subsequent', 'matching', 'permission', 'permissions',
     'license', 'licenses', 'behavior', 'behaviors', 'documentation',
     'architecture', 'coverage', 'delivery', 'deployment', 'installation',
-    'migration',
+    'migration', 'automatic', 'manual', 'original', 'actual', 'proper',
+    'accurate', 'sole', 'mere', 'clear', 'brief', 'total', 'whole', 'rough',
+    'main', 'usual', 'typical', 'normal', 'ordinary', 'regular', 'basic',
+    'advanced', 'special', 'global', 'internal', 'external', 'native',
+    'available', 'unavailable', 'accessible', 'reachable', 'requestable',
+    'optional', 'mandatory', 'extra', 'additional', 'remaining', 'ready',
+    'recent', 'earlier', 'later', 'better', 'best', 'worse', 'worst', 'higher',
+    'lower', 'older', 'newer', 'smaller', 'larger', 'shorter', 'longer',
+    'stronger', 'weaker', 'broader', 'narrower', 'deeper', 'closer', 'further',
+    'configure', 'generate', 'produce', 'revise', 'inspect', 'parse',
+    'extract', 'resolve', 'derive', 'compute', 'evaluate', 'measure',
+    'display', 'hide', 'mask', 'redact', 'sanitize', 'normalize',
+    'canonicalize', 'serialize', 'encode', 'decode', 'sign', 'hash', 'theme',
+    'bound', 'ratchet', 'freeze', 'preserve', 'retain', 'reference', 'cite',
+    'quote', 'escape', 'strip', 'trim', 'wrap', 'embed', 'attach', 'supply',
+    'provide', 'invoke', 'execute', 'finish', 'break', 'stage', 'pull',
+    'prohibit', 'deny', 'expect', 'observe', 'detect', 'find', 'sort',
+    'repeat', 'suggest', 'propose', 'offer', 'pend', 'cache', 'store', 'save',
+    'load', 'bundle', 'state', 'declare', 'exist', 'qualify', 'choose',
+    'select', 'prefer', 'request', 'dispatch', 'assign', 'pick', 'use',
+    'visual', 'structural', 'functional', 'behavioral', 'interactive',
+    'autonomous', 'automated', 'latest', 'oldest', 'newest', 'nearest',
+    'highest', 'lowest', 'permitted', 'disallowed', 'forbidden', 'accepted',
+    'given', 'shown', 'seen', 'found', 'written', 'chosen', 'unlisted',
+    'unapproved', 'untested', 'unmatched', 'unused', 'unnamed', 'previously',
+    'currently', 'recently', 'fully', 'general', 'host', 'hosted', 'listed',
+    'paired', 'grouped', 'matched', 'filtered', 'sorted', 'approved',
+    'confirmed', 'rejected', 'allowed', 'denied',
 }
 
 EXCLUDED_LABEL_RE = re.compile(
@@ -4368,16 +4403,55 @@ EXCLUDED_LABEL_RE = re.compile(
     r')$', re.I
 )
 
-ROLE_TAIL_RE = re.compile(
-    r'\b(?P<verb>' + VERBS + r')\s+(?P<obj>[^.;:\n]{1,100}?)\s+(?:as|for)\s+'
-    r'(?:[`\'"]?[A-Za-z0-9_\'/-]+[`\'"]?\s+){0,5}'
-    r'(?:reviewer|review|gate|author|auditor|validator)s?\b',
-    re.I,
+ROLE_WORDS = r'(?:reviewer|review|gate|author|auditor|validator)s?'
+WRAP = r'[`\'"*_]*'
+MOD_STOP = r'(?:(?:request|use|prefer|pick|dispatch|select|choose|assign)s?|as|for|but|then|else|if|unless|while|when|' + ROLE_WORDS + r')'
+MOD_TOK = r'(?!' + WRAP + r'\b' + MOD_STOP + r'\b)' + WRAP + r'[A-Za-z0-9_\'/-]+' + WRAP
+OBJ_CHAR = r'(?:(?!\.(?:\s|$)|[;:\n]|,\s*(?:then|but|so|however|otherwise|while|when|if|unless)\b).)'
+ROLE_TAIL_CORE = (
+    r'(?P<obj>' + OBJ_CHAR + r'{1,100}?)\s+(?:as|for)\s+'
+    r'(?:' + MOD_TOK + r'\s+){0,5}?'
+    + WRAP + r'\b' + ROLE_WORDS + r'\b' + WRAP
 )
+ROLE_START_RE = re.compile(r'^(?P<verb>' + VERBS + r')\s+' + ROLE_TAIL_CORE, re.I)
+ROLE_CONT_RE = re.compile(r'^\s*(?:,?\s*(?:or|and|not)\s+|,\s+)' + ROLE_TAIL_CORE, re.I)
 
 def clean_tok(t):
-    t = t.strip().strip('`"\'()[]{}.,;:!?*')
+    t = t.strip().strip('`"\'()[]{}.,;:!?*_')
     return re.sub(r"'s$", "", t)
+
+def is_abstract_word(tl):
+    if tl in ABSTRACT_WORDS:
+        return True
+    if len(tl) >= 5 and tl.endswith('ly'):
+        if tl[:-2] in ABSTRACT_WORDS:
+            return True
+        if tl.endswith('ily') and (tl[:-3] + 'y') in ABSTRACT_WORDS:
+            return True
+        if tl.endswith('ally') and tl[:-4] in ABSTRACT_WORDS:
+            return True
+        if tl.endswith('lly') and tl[:-1] in ABSTRACT_WORDS:
+            return True
+    if len(tl) >= 5 and tl.endswith('ed'):
+        if tl[:-2] in ABSTRACT_WORDS or tl[:-1] in ABSTRACT_WORDS:
+            return True
+        if tl.endswith('ied') and (tl[:-3] + 'y') in ABSTRACT_WORDS:
+            return True
+        if len(tl) >= 6 and tl[-3] == tl[-4] and tl[:-3] in ABSTRACT_WORDS:
+            return True
+    if len(tl) >= 6 and tl.endswith('ing'):
+        if tl[:-3] in ABSTRACT_WORDS or (tl[:-3] + 'e') in ABSTRACT_WORDS:
+            return True
+        if len(tl) >= 7 and tl[-4] == tl[-5] and tl[:-4] in ABSTRACT_WORDS:
+            return True
+    if len(tl) >= 4 and tl.endswith('s'):
+        if tl[:-1] in ABSTRACT_WORDS:
+            return True
+        if tl.endswith('es') and tl[:-2] in ABSTRACT_WORDS:
+            return True
+        if tl.endswith('ies') and (tl[:-3] + 'y') in ABSTRACT_WORDS:
+            return True
+    return False
 
 def is_excluded(raw):
     t = clean_tok(raw)
@@ -4396,7 +4470,7 @@ def is_excluded(raw):
         if tl in KNOWN_NON_MODEL_SLASH:
             return True
         parts = tl.split('/')
-        if len(parts) == 2 and all(p in ABSTRACT_WORDS for p in parts):
+        if len(parts) == 2 and all(is_abstract_word(p) for p in parts):
             return True
     if len(t) == 1 and t.isalpha():
         return True
@@ -4418,7 +4492,7 @@ def is_non_model_role_obj(raw):
     t = clean_tok(raw)
     if is_excluded(t):
         return True
-    return t.lower() in ABSTRACT_WORDS
+    return is_abstract_word(t.lower())
 
 for rel in paths:
     full = os.path.join(root, rel)
@@ -4452,16 +4526,20 @@ for rel in paths:
                     if is_model_shape(tok) and tok not in seen:
                         seen.add(tok)
                         print(f"{rel}:{lineno}:{tok}:token-shape")
-                    if raw_tok.rstrip('`"\'').endswith(('.', ';', ':')):
+                    if raw_tok.rstrip('`"\'*_').endswith(('.', ';', ':')):
                         break
-            for m in ROLE_TAIL_RE.finditer(stripped):
-                for rt in re.findall(r'`[^`]+`|"[^"]+"|\'[^\']+\'|[^\s,]+', m.group('obj')):
-                    tok = clean_tok(rt)
-                    if not tok or ' ' in tok:
-                        continue
-                    if not is_non_model_role_obj(tok) and tok not in seen:
-                        seen.add(tok)
-                        print(f"{rel}:{lineno}:{tok}:role-clause")
+                tail = stripped[m.start():]
+                rm = ROLE_START_RE.match(tail)
+                while rm:
+                    for rt in re.findall(r'`[^`]+`|"[^"]+"|\'[^\']+\'|[^\s,]+', rm.group('obj')):
+                        tok = clean_tok(rt)
+                        if not tok or ' ' in tok:
+                            continue
+                        if not is_non_model_role_obj(tok) and tok not in seen:
+                            seen.add(tok)
+                            print(f"{rel}:{lineno}:{tok}:role-clause")
+                    tail = tail[rm.end():]
+                    rm = ROLE_CONT_RE.match(tail)
 T85_PY
 }
 t85_hits=$(t85_guard .)
@@ -4510,6 +4588,10 @@ if command -v python3 >/dev/null 2>&1; then
     'Use acme/aurora as the reviewer|acme/aurora'
     'Use aurora for the security review.|aurora'
     'Dispatch acme/aurora for the hard gate.|acme/aurora'
+    'Use the first candidate for review or use aurora as reviewer.|aurora'
+    'Use the first candidate for review or aurora as reviewer.|aurora'
+    'Use aurora as the `reviewer`.|aurora'
+    'Use aurora as the **reviewer**.|aurora'
   )
   for t85_case in "${t85_prose_pos[@]}"; do
     IFS='|' read -r t85_line t85_want_toks <<< "$t85_case"
@@ -4543,6 +4625,9 @@ if command -v python3 >/dev/null 2>&1; then
     'Use safety/content-filter for review.'
     'Use Phase-2-preview for review.'
     'Use release-2-line for review.'
+    'Use preview-v2.pdf for review.'
+    'Use the previously approved candidate for this gate.'
+    'Use the newly recorded candidate for the `review`.'
   )
   for t85_line in "${t85_prose_neg[@]}"; do
     printf '%s\n' "$t85_line" >> "$t85_mut/agents/fc-designer.md"
@@ -4641,9 +4726,9 @@ t87_doc_prov=skills/fc-build-or-fix/reference/gate-provenance.md
 t87_docs=(bof prov)
 t87_rules=(
   'dispatch-non-gate-refusal|bof|^## Dispatch rules$|^## |On a provider safety, safeguard, or content-filter refusal in any non-gate dispatch, apply the same refusal rule above (stopping outside active goal mode; in active goal mode, retrying only with trusted provider fallback authorization, a route constrained to that destination before sending, no host or guardrail denial, and no prior output or tool effect, using the next untried candidate that meets the role'"'"'s constraints and dispatch budget, verifying the recorded model matches that authorized destination and keeping any subsequent failover restricted to provider-authorized destinations, or reporting a blocked step).'
-  'prov-refusal-query|prov|^## Read the record$|^## |`jq -c '"'"'select((.type=="assistant" and (((.message.stop_reason//.stop_reason//"")|tostring|test("refusal|content[_-]?filter|guardrail|safety|safeguard";"i")) or ((.message.stop_details.type//"")|tostring|test("refusal|content[_-]?filter|guardrail|safety|safeguard";"i")) or (.isApiErrorMessage==true and any((.message.content//[])[]?; (type=="object") and ((.text//"")|tostring|test("refusal|content[_ -]?filter|guardrail|safety|safeguard";"i")))))) or ((.error//.message.error//"")|tostring|test("refusal|content[_-]?filter|guardrail|safety|safeguard";"i"))) | {refusing:(.message.model//"UNKNOWN"),synthetic:(.isApiErrorMessage//false),reason:(.message.stop_reason//.stop_reason//.error//.message.error//"unknown"),recommended:(if .type=="assistant" and (.isApiErrorMessage//false)!=true and (.error==null) and (.message.error==null) and .message.stop_reason=="refusal" then (.message.stop_details.recommended_model//null) else null end)}'"'"' "$record"`'
-  'prov-preoutput-query|prov|^## Read the record$|^## |`jq -r '"'"'(select(.type=="assistant" and (.isApiErrorMessage//false)!=true) | if (.message.content|type)!="array" then "MISSING_CONTENT" else (.message.content[] | select(((type=="object") and (.type=="thinking" or .type=="redacted_thinking" or (.type=="text" and (.text|type=="string") and (.text|length==0)))) | not) | (if type=="object" then (.type//"UNKNOWN") else type end)) end), (select(.type=="user" and (.message.content|type)=="array") | .message.content[] | select((type=="object") and (.type=="tool_result")) | .type)'"'"' "$record"`'
-  'prov-refusal-rule|prov|^## Read the record$|^## |both queries must exit 0, at least one non-synthetic refusal entry must exist and every non-synthetic refusal entry must supply the same non-empty `recommended` destination, and the second query must print nothing, or retry is forbidden.'
+  'prov-refusal-query|prov|^## Read the record$|^## |`jq -c '"'"'select(type=="object" and ((.type//"")|IN("user","attachment","api-request","api-request-blob","api-request-shape")|not)) | (.message | if type=="object" then . else {} end) as $m | ((.isApiErrorMessage!=null and .isApiErrorMessage!=false) or (.type!="assistant") or (($m.model|type)!="string") or ($m.model|test("^$|[[:space:]]|^<.*>$")) or ($m.model=="UNKNOWN")) as $syn | ([.error,.subtype,.reason,$m.error,$m.stop_reason,.stop_reason,$m.stop_details]|map(select(.!=null)|tostring)) as $meta | (if $syn or (.error!=null) or ($m.error!=null) then ([.content,.text,($m.content|if type=="array" then (.[]|if type=="object" then .text else . end) else empty end),(if (.message|type)=="string" then .message else empty end)]|map(select(.!=null)|tostring)) else [] end) as $txt | ((.retry_allowed==false) or (.fallback_allowed==false) or ($m.retry_allowed==false) or ($m.fallback_allowed==false) or ($m.stop_details.retry_allowed?==false) or ($m.stop_details.fallback_allowed?==false) or any([.error,.subtype,.reason,$m.error][]; .!=null and (tostring|test("guardrail|denial|forbid|disallow|veto|no[_ -]?retry|no[_ -]?fall[_ -]?back|do[_ -]?not[_ -]?retry|never[_ -]?retry|must[_ -]?not[_ -]?retry|cannot[_ -]?retry|(?:retry|fall[_ -]?back)[_ -]?(?:deni|not[_ -]?allowed|not[_ -]?permitted)|prohibited";"i"))) or any([.stop_reason,$m.stop_reason,$m.stop_details][]; .!=null and (tostring|test("denial|forbid|disallow|veto|no[_ -]?retry|no[_ -]?fall[_ -]?back|do[_ -]?not[_ -]?retry|never[_ -]?retry|must[_ -]?not[_ -]?retry|cannot[_ -]?retry|(?:retry|fall[_ -]?back)[_ -]?(?:deni|not[_ -]?allowed|not[_ -]?permitted)|prohibited";"i"))) or any($txt[]; test("forbid|do not retry|never retry|no retry|no fall ?back|do not fall ?back|never fall ?back|disallow|must not retry|cannot retry|retry not allowed|fall ?back not allowed|prohibited|(?:retry|fall ?back).{0,20}(?:deni|not permitted|not allowed)|(?:deni|forbid).{0,20}(?:retry|fall ?back)|guardrail.{0,20}deni";"i"))) as $deny | select($deny or any($meta[]; test("refusal|content[_ -]?filter|content[_ -]?policy|moderation|guardrail|safety|safeguard";"i")) or any($txt[]; test("refusal|content[_ -]?filter|content[_ -]?policy|moderation|guardrail|safety|safeguard";"i"))) | {refusing:($m.model//"UNKNOWN"),synthetic:$syn,denial:$deny,reason:($meta|join(";")),recommended:(if ($syn|not) and ($deny|not) and (.error==null) and ($m.error==null) and ($m.stop_reason=="refusal") and (($m.stop_details|type)=="object") then ($m.stop_details.recommended_model//null) else null end)}'"'"' "$record"`'
+  'prov-preoutput-query|prov|^## Read the record$|^## |`jq -r '"'"'if type!="object" then "MALFORMED_ENTRY" elif (.isApiErrorMessage!=null and (.isApiErrorMessage|type)!="boolean") then "MALFORMED_SYNTHETIC" elif .type=="assistant" and (.isApiErrorMessage==null or .isApiErrorMessage==false) then (if (.message|type)!="object" then "MISSING_MESSAGE" elif ((.message.model|type)!="string") or (.message.model|test("^$|[[:space:]]|^<.*>$")) or (.message.model=="UNKNOWN") then "INVALID_MODEL" elif (.message.stop_reason!="refusal") or (.stop_reason!=null and .stop_reason!="refusal") then ("NON_REFUSAL_STOP:"+((.message.stop_reason//.stop_reason//"null")|tostring)) elif (.message.content|type)!="array" then "MISSING_CONTENT" else (.message.content[] | select(((type=="object") and (.type=="thinking" or .type=="redacted_thinking" or (.type=="text" and (.text|type=="string") and (.text|length==0)))) | not) | (if type=="object" then (.type//"UNKNOWN") else type end)) end) elif .type=="user" then ((if .toolUseResult!=null then "TOOL_USE_RESULT" else empty end), (if ((.message|type)=="object") and ((.message.content|type)=="array") then (.message.content[] | select((type=="object") and (.type=="tool_result")) | .type) else empty end)) else empty end'"'"' "$record"`'
+  'prov-refusal-rule|prov|^## Read the record$|^## |both queries must exit 0, no entry may carry `denial: true`, at least one non-synthetic refusal entry must exist and every non-synthetic refusal entry must carry a valid model and supply the same non-empty `recommended` destination, and the second query must print nothing, or retry is forbidden.'
   'prov-cli-limits|prov|^## Environment assumptions$|^## |Current CLI limits for goal-mode refusal retries: observed Claude Code (2.1.332) records `stop_details: null` on local/synthetic safeguard stops and `Agent` aliases cannot guarantee the destination across remapping gateways, `availableModels`, or fallback chains; Copilot CLI `events.jsonl` does not expose `stop_details.recommended_model`. Until a harness exposes both trusted authorization metadata and a route guaranteed to that destination before sending, goal-mode refusal retries fail closed with zero alternate dispatches.'
 )
 t87_contract() { # root holding t87_doc_* paths
@@ -4691,7 +4776,7 @@ elif [ -n "$t87_err" ]; then
   bad "T87 executable refusal JSONL fixtures" "skipped because refusal provenance contract failed"
 else
   t87_fx_out=$(python3 - "$t87_doc_prov" <<'T87_PY'
-import json, os, re, subprocess, sys, tempfile
+import copy, json, os, re, subprocess, sys, tempfile
 
 prov_path = sys.argv[1]
 with open(prov_path, encoding="utf-8") as fh:
@@ -4736,6 +4821,33 @@ def same_family(f1, f2) -> bool:
     n = min(len(f1), len(f2))
     return f1[:n] == f2[:n]
 
+def normalize_author_families(author_families):
+    if isinstance(author_families, str):
+        items = [author_families]
+    elif isinstance(author_families, tuple) and author_families and all(isinstance(x, str) for x in author_families):
+        items = [author_families]
+    elif isinstance(author_families, (list, set, tuple)) and author_families:
+        items = list(author_families)
+    else:
+        return None
+    norm = []
+    for item in items:
+        if isinstance(item, str):
+            fam = derive_family(item)
+        elif isinstance(item, tuple) and item and all(isinstance(w, str) and w and not any(c.isspace() for c in w) for w in item):
+            fam = tuple(w.lower() for w in item)
+        else:
+            return None
+        if not fam:
+            return None
+        norm.append(fam)
+    return norm if norm else None
+
+def in_author_family_set(target_fam, author_fams) -> bool:
+    if not target_fam or not author_fams:
+        return True
+    return any(same_family(target_fam, af) for af in author_fams)
+
 def run_refusal_step(
     *,
     mode,
@@ -4743,103 +4855,161 @@ def run_refusal_step(
     original_request,
     candidates,
     tried,
-    author_family,
+    author_families,
     route_dest,
     host_deny=False,
     retry_outcome=None,
+    _before_dispatch=None,
 ):
-    """Run refusal detection and at most one authorized retry via a recording stub."""
+    """Run refusal detection and authorized multi-hop retries via a recording stub."""
     calls = []
-
-    def dispatch_stub(dest, req):
-        calls.append({"destination": dest, "request": dict(req)})
-        if retry_outcome is None:
-            return {"status": "ok", "recorded_models": [dest], "verdict": "PASS"}
-        return dict(retry_outcome)
-
-    r_ref = subprocess.run(["jq", "-c", q_refusal, record_path], capture_output=True, text=True)
-    if r_ref.returncode != 0:
-        return "GATE_UNSATISFIED", calls
-
-    ref_lines = [ln for ln in r_ref.stdout.splitlines() if ln.strip()]
-    if not ref_lines:
-        return "NO_REFUSAL", calls
-
-    # Refusal takes precedence over generic errors in every mode.
-    if mode != "goal":
-        return "STOP_INTERACTIVE", calls
-    if host_deny:
-        return "GATE_UNSATISFIED", calls
-
-    r_pre = subprocess.run(["jq", "-r", q_preout, record_path], capture_output=True, text=True)
-    if r_pre.returncode != 0 or r_pre.stdout.strip() != "":
-        return "GATE_UNSATISFIED", calls
-
-    try:
-        entries = [json.loads(ln) for ln in ref_lines]
-    except json.JSONDecodeError:
-        return "GATE_UNSATISFIED", calls
-
-    non_synth = [e for e in entries if e.get("synthetic") is not True]
-    if not non_synth:
-        return "GATE_UNSATISFIED", calls
-
-    recs = []
-    refusing_ids = set()
-    for e in non_synth:
-        ref_m_id = e.get("refusing")
-        if not isinstance(ref_m_id, str) or not ref_m_id.strip() or ref_m_id == "UNKNOWN":
-            return "GATE_UNSATISFIED", calls
-        refusing_ids.add(canonical_id(ref_m_id))
-        rec = e.get("recommended")
-        if not isinstance(rec, str) or not rec or rec != rec.strip() or any(c.isspace() for c in rec):
-            return "GATE_UNSATISFIED", calls
-        recs.append(rec)
-
-    uniq_canon = {canonical_id(r) for r in recs}
-    if len(uniq_canon) != 1:
-        return "GATE_UNSATISFIED", calls
-    target = recs[0]
-    target_canon = canonical_id(target)
-
-    # Reject refusing model, tried models, unlisted candidates, and author-family collisions.
     tried_canon = {canonical_id(x) for x in tried}
     cand_map = {canonical_id(c): c for c in candidates}
-    if target_canon in refusing_ids or target_canon in tried_canon or target_canon not in cand_map:
-        return "GATE_UNSATISFIED", calls
+    current_record = record_path
+    expected_refuser_canon = None
 
-    author_fam = derive_family(author_family) if isinstance(author_family, str) else author_family
-    target_fam = derive_family(target)
-    if same_family(target_fam, author_fam):
-        return "GATE_UNSATISFIED", calls
+    def resolve_route(dest):
+        if route_dest is None:
+            return None
+        if isinstance(route_dest, str):
+            return route_dest
+        if isinstance(route_dest, dict):
+            return route_dest.get(dest)
+        if callable(route_dest):
+            return route_dest(dest)
+        return None
 
-    # Pre-send route constraint: guaranteed destination must match the authorized target.
-    if not isinstance(route_dest, str) or canonical_id(route_dest) != target_canon:
-        return "GATE_UNSATISFIED", calls
+    def dispatch_stub(dest, req_payload):
+        if _before_dispatch is not None:
+            _before_dispatch(req_payload)
+        calls.append({
+            "destination": dest,
+            "request_json": json.dumps(req_payload, sort_keys=True),
+        })
+        if retry_outcome is None:
+            return {"status": "ok", "recorded_models": [dest], "verdict": "PASS"}
+        if callable(retry_outcome):
+            return dict(retry_outcome(dest, len(calls)))
+        if isinstance(retry_outcome, dict) and dest in retry_outcome:
+            return dict(retry_outcome[dest])
+        return dict(retry_outcome)
 
-    # Dispatch the unchanged request exactly once to the authorized destination.
-    res = dispatch_stub(cand_map[target_canon], original_request)
-
-    # Post-retry verification: every recorded model must match the authorized destination,
-    # and subsequent failure never falls through to generic failover to another model.
-    if res.get("status") != "ok":
-        return "GATE_UNSATISFIED", calls
-    rec_models = res.get("recorded_models")
-    if not isinstance(rec_models, list) or not rec_models:
-        return "GATE_UNSATISFIED", calls
-    for rm in rec_models:
-        if not isinstance(rm, str) or canonical_id(rm) != target_canon:
+    max_hops = len(candidates) + 1
+    for hop in range(max_hops):
+        r_ref = subprocess.run(["jq", "-c", q_refusal, current_record], capture_output=True, text=True)
+        if r_ref.returncode != 0:
             return "GATE_UNSATISFIED", calls
-        if same_family(derive_family(rm), author_fam):
+
+        ref_lines = [ln for ln in r_ref.stdout.splitlines() if ln.strip()]
+        if not ref_lines:
+            return ("NO_REFUSAL" if hop == 0 else "GATE_UNSATISFIED"), calls
+
+        # Refusal takes precedence over generic errors in every mode.
+        if mode != "goal":
+            return "STOP_INTERACTIVE", calls
+        if host_deny:
             return "GATE_UNSATISFIED", calls
-    return "RETRY_ACCEPTED", calls
+
+        try:
+            entries = [json.loads(ln) for ln in ref_lines]
+        except json.JSONDecodeError:
+            return "GATE_UNSATISFIED", calls
+
+        # Any binding denial in the record (including synthetic/host entries) revokes fallback.
+        if any(e.get("denial") is True for e in entries):
+            return "GATE_UNSATISFIED", calls
+
+        r_pre = subprocess.run(["jq", "-r", q_preout, current_record], capture_output=True, text=True)
+        if r_pre.returncode != 0 or r_pre.stdout.strip() != "":
+            return "GATE_UNSATISFIED", calls
+
+        non_synth = [e for e in entries if e.get("synthetic") is not True]
+        if not non_synth:
+            return "GATE_UNSATISFIED", calls
+
+        recs = []
+        refusing_ids = set()
+        for e in non_synth:
+            ref_m_id = e.get("refusing")
+            if not isinstance(ref_m_id, str) or not ref_m_id.strip() or ref_m_id == "UNKNOWN" or re.match(r'^<.*>$', ref_m_id):
+                return "GATE_UNSATISFIED", calls
+            ref_c = canonical_id(ref_m_id)
+            if expected_refuser_canon is not None and ref_c != expected_refuser_canon:
+                return "GATE_UNSATISFIED", calls
+            refusing_ids.add(ref_c)
+            rec = e.get("recommended")
+            if not isinstance(rec, str) or not rec or rec != rec.strip() or any(c.isspace() for c in rec):
+                return "GATE_UNSATISFIED", calls
+            recs.append(rec)
+
+        uniq_canon = {canonical_id(r) for r in recs}
+        if len(uniq_canon) != 1:
+            return "GATE_UNSATISFIED", calls
+        target = recs[0]
+        target_canon = canonical_id(target)
+
+        # Reject refusing model, tried models, unlisted candidates, and author-family set collisions.
+        if target_canon in refusing_ids or target_canon in tried_canon or target_canon not in cand_map:
+            return "GATE_UNSATISFIED", calls
+
+        norm_author_fams = normalize_author_families(author_families)
+        if not norm_author_fams:
+            return "GATE_UNSATISFIED", calls
+        target_fam = derive_family(target)
+        if in_author_family_set(target_fam, norm_author_fams):
+            return "GATE_UNSATISFIED", calls
+
+        # Pre-send route constraint: guaranteed destination must match the authorized target.
+        dest_name = cand_map[target_canon]
+        guaranteed = resolve_route(dest_name)
+        if not isinstance(guaranteed, str) or canonical_id(guaranteed) != target_canon:
+            return "GATE_UNSATISFIED", calls
+
+        tried_canon.update(refusing_ids)
+        tried_canon.add(target_canon)
+
+        # Dispatch the unchanged request once to the authorized destination.
+        res = dispatch_stub(dest_name, original_request)
+
+        if res.get("status") == "ok":
+            # Post-retry verification: every recorded model must match the authorized destination.
+            rec_models = res.get("recorded_models")
+            if not isinstance(rec_models, list) or not rec_models:
+                return "GATE_UNSATISFIED", calls
+            for rm in rec_models:
+                if not isinstance(rm, str) or canonical_id(rm) != target_canon:
+                    return "GATE_UNSATISFIED", calls
+                if in_author_family_set(derive_family(rm), norm_author_fams):
+                    return "GATE_UNSATISFIED", calls
+            return "RETRY_ACCEPTED", calls
+
+        if res.get("status") == "refusal" and isinstance(res.get("record_path"), str):
+            # A fresh pre-output refusal from the authorized destination may authorize another untried hop.
+            current_record = res["record_path"]
+            expected_refuser_canon = target_canon
+            continue
+
+        # Any other failure (rate limit, unavailable, error) never falls through to generic failover.
+        return "GATE_UNSATISFIED", calls
+
+    return "GATE_UNSATISFIED", calls
 
 fixtures = {
     "authorized.jsonl": [
+        '{"type":"user","message":{"role":"user","content":"Audit spec rev 4 unchanged"}}',
         '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
     ],
     "thinking_only.jsonl": [
         '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[{"type":"thinking","thinking":"inspecting"},{"type":"text","text":""}]}}'
+    ],
+    "b_refuses_to_c.jsonl": [
+        '{"type":"assistant","message":{"model":"beta-2","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"gamma-3"},"content":[]}}'
+    ],
+    "b_refuses_back_to_a.jsonl": [
+        '{"type":"assistant","message":{"model":"beta-2","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"alpha-1"},"content":[]}}'
+    ],
+    "b_refuses_no_rec.jsonl": [
+        '{"type":"assistant","message":{"model":"beta-2","stop_reason":"refusal","stop_details":null,"content":[]}}'
     ],
     "ambiguous.jsonl": [
         '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":null,"content":[]}}',
@@ -4848,11 +5018,36 @@ fixtures = {
     "bare_content_filter.jsonl": [
         '{"type":"assistant","error":"content_filter","message":{"model":"alpha-1","stop_reason":"content_filter","content":[]}}'
     ],
+    "nested_content_filter.jsonl": [
+        '{"type":"assistant","error":"invalid_request","message":{"model":"alpha-1","stop_reason":"end_turn","error":{"code":"content_filter"},"content":[]}}'
+    ],
     "error_object_filter.jsonl": [
         '{"type":"assistant","error":{"type":"content_filter","message":"blocked"},"message":{"model":"alpha-1","stop_reason":null,"content":[]}}'
     ],
     "synthetic_only_refusal.jsonl": [
         '{"type":"assistant","isApiErrorMessage":true,"error":"invalid_request","message":{"model":"<synthetic>","stop_reason":"stop_sequence","content":[{"type":"text","text":"API Error: Output blocked by content filtering policy"}]}}'
+    ],
+    "later_synthetic_denial.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"assistant","isApiErrorMessage":true,"error":"guardrail_denial","message":{"model":"<synthetic>","stop_reason":"refusal","content":[{"type":"text","text":"Retry is forbidden."}]}}'
+    ],
+    "later_text_veto.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}',
+        '{"type":"assistant","isApiErrorMessage":true,"error":"invalid_request","message":{"model":"<synthetic>","stop_reason":"stop_sequence","content":[{"type":"text","text":"Host policy: retry is forbidden."}]}}'
+    ],
+    "synthetic_model_no_flag.jsonl": [
+        '{"type":"assistant","message":{"model":"<synthetic>","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "malformed_synthetic_flag.jsonl": [
+        '{"type":"assistant","isApiErrorMessage":"true","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "earlier_missing_model.jsonl": [
+        '{"type":"assistant","message":{"stop_reason":"refusal","content":[]}}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
+    ],
+    "prior_tool_use_empty.jsonl": [
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"tool_use","content":[]}}',
+        '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}'
     ],
     "truncated.jsonl": [
         '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"beta-2"},"content":[]}}',
@@ -4906,11 +5101,16 @@ fixtures = {
         '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","recommended_model":"delta-9"},"content":[]}}'
     ],
     "no_refusal.jsonl": [
+        '{"type":"user","message":{"role":"user","content":"Audit spec rev 4 unchanged"}}',
         '{"type":"assistant","message":{"model":"alpha-1","stop_reason":"end_turn","content":[{"type":"text","text":"PASS: safety and refusal checks verified"}]}}'
+    ],
+    "non_refusal_rate_limit.jsonl": [
+        '{"type":"assistant","isApiErrorMessage":true,"error":"rate_limit_error","message":{"model":"<synthetic>","stop_reason":"stop_sequence","content":[{"type":"text","text":"API Error: 429 rate limit exceeded"}]}}'
     ],
 }
 
-req = {"role": "fc-qa-code", "prompt": "Audit spec rev 4 unchanged", "artifact": "spec-v6.7.0"}
+BASE_REQ = {"role": "fc-qa-code", "prompt": "Audit spec rev 4 unchanged", "artifact": "spec-v6.7.0"}
+EXPECTED_REQ_JSON = json.dumps(BASE_REQ, sort_keys=True)
 cands = ["alpha-1", "beta-2", "gamma-3", "author-2", "author-pro-2"]
 errors = []
 
@@ -4919,70 +5119,105 @@ with tempfile.TemporaryDirectory() as td:
         with open(os.path.join(td, fname), "w", encoding="utf-8") as fh:
             fh.write("\n".join(lines) + "\n")
 
-    def check(label, want_status, want_calls, want_dest=None, **kw):
+    def verify_run(label, want_status, want_dests, **kw):
+        req_input = copy.deepcopy(BASE_REQ)
         status, calls = run_refusal_step(
-            original_request=req,
+            original_request=req_input,
             candidates=kw.pop("candidates", cands),
             tried=kw.pop("tried", ["alpha-1"]),
-            author_family=kw.pop("author_family", "author"),
+            author_families=kw.pop("author_families", ["author"]),
             **kw,
         )
-        if status != want_status or len(calls) != want_calls:
-            errors.append(f"{label}:got({status},calls={len(calls)})!=want({want_status},calls={want_calls})")
-            return
-        if want_calls == 1:
-            if calls[0]["destination"] != want_dest:
-                errors.append(f"{label}:dest={calls[0]['destination']}!=want({want_dest})")
-            if calls[0]["request"] != req:
-                errors.append(f"{label}:request-mutated")
+        got_dests = [c["destination"] for c in calls]
+        if status != want_status or got_dests != want_dests:
+            return f"{label}:got({status},dests={got_dests})!=want({want_status},dests={want_dests})"
+        if json.dumps(req_input, sort_keys=True) != EXPECTED_REQ_JSON:
+            return f"{label}:caller-request-mutated"
+        for i, c in enumerate(calls):
+            if c["request_json"] != EXPECTED_REQ_JSON:
+                return f"{label}:call[{i}]-request-mutated"
+        return None
+
+    def check(label, want_status, want_dests, **kw):
+        err = verify_run(label, want_status, want_dests, **kw)
+        if err:
+            errors.append(err)
 
     p = lambda fn: os.path.join(td, fn)
-    # Authorized + route-guaranteed retry: exactly 1 unchanged dispatch to beta-2.
-    check("goal-authorized", "RETRY_ACCEPTED", 1, "beta-2", mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2")
-    check("goal-thinking-only", "RETRY_ACCEPTED", 1, "beta-2", mode="goal", record_path=p("thinking_only.jsonl"), route_dest="beta-2")
-    # Post-retry enforcement: unauthorized recorded substitution, mixed fallback, or rate-limit on B stays fail-closed (no failover to C).
-    check("post-retry-third-family-rejected", "GATE_UNSATISFIED", 1, "beta-2", mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", retry_outcome={"status": "ok", "recorded_models": ["gamma-3"], "verdict": "PASS"})
-    check("post-retry-mixed-models-rejected", "GATE_UNSATISFIED", 1, "beta-2", mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", retry_outcome={"status": "ok", "recorded_models": ["beta-2", "gamma-3"], "verdict": "PASS"})
-    check("post-retry-rate-limit-no-generic-failover", "GATE_UNSATISFIED", 1, "beta-2", mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", retry_outcome={"status": "rate_limit", "recorded_models": []})
+    # Authorized + route-guaranteed retry: unchanged dispatch to beta-2 (and multi-hop A -> B -> C).
+    check("goal-authorized", "RETRY_ACCEPTED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2")
+    check("goal-thinking-only", "RETRY_ACCEPTED", ["beta-2"], mode="goal", record_path=p("thinking_only.jsonl"), route_dest="beta-2")
+    check("goal-multi-author-outside", "RETRY_ACCEPTED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", author_families=[("author",), ("gamma",)])
+    check("goal-second-hop-authorized", "RETRY_ACCEPTED", ["beta-2", "gamma-3"], mode="goal", record_path=p("authorized.jsonl"), route_dest={"beta-2": "beta-2", "gamma-3": "gamma-3"}, retry_outcome={"beta-2": {"status": "refusal", "record_path": p("b_refuses_to_c.jsonl")}, "gamma-3": {"status": "ok", "recorded_models": ["gamma-3"], "verdict": "PASS"}})
+    check("goal-second-hop-unguaranteed-c", "GATE_UNSATISFIED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest={"beta-2": "beta-2"}, retry_outcome={"beta-2": {"status": "refusal", "record_path": p("b_refuses_to_c.jsonl")}})
+    check("goal-second-hop-cycle-to-a", "GATE_UNSATISFIED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest={"beta-2": "beta-2", "alpha-1": "alpha-1"}, retry_outcome={"beta-2": {"status": "refusal", "record_path": p("b_refuses_back_to_a.jsonl")}})
+    check("goal-second-hop-no-rec", "GATE_UNSATISFIED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest={"beta-2": "beta-2", "gamma-3": "gamma-3"}, retry_outcome={"beta-2": {"status": "refusal", "record_path": p("b_refuses_no_rec.jsonl")}})
+    # Post-retry enforcement: unauthorized recorded substitution, mixed fallback, or rate-limit on B stays fail-closed (no generic failover to C).
+    check("post-retry-third-family-rejected", "GATE_UNSATISFIED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", retry_outcome={"status": "ok", "recorded_models": ["gamma-3"], "verdict": "PASS"})
+    check("post-retry-mixed-models-rejected", "GATE_UNSATISFIED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", retry_outcome={"status": "ok", "recorded_models": ["beta-2", "gamma-3"], "verdict": "PASS"})
+    check("post-retry-rate-limit-no-generic-failover", "GATE_UNSATISFIED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", retry_outcome={"status": "rate_limit", "recorded_models": []})
     # Pre-send fail-closed cases: strictly 0 dispatches.
-    check("unguaranteed-route", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("authorized.jsonl"), route_dest=None)
-    check("wrong-pinned-route", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("authorized.jsonl"), route_dest="gamma-3")
-    check("interactive-stops", "STOP_INTERACTIVE", 0, mode="interactive", record_path=p("authorized.jsonl"), route_dest="beta-2")
-    check("you-handle-all-stops", "STOP_INTERACTIVE", 0, mode="you_handle_all", record_path=p("authorized.jsonl"), route_dest="beta-2")
-    check("bare-content-filter-goal", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("bare_content_filter.jsonl"), route_dest="beta-2")
-    check("bare-content-filter-interactive", "STOP_INTERACTIVE", 0, mode="interactive", record_path=p("bare_content_filter.jsonl"), route_dest="beta-2")
-    check("error-object-filter-goal", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("error_object_filter.jsonl"), route_dest="beta-2")
-    check("synthetic-only-refusal-goal", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("synthetic_only_refusal.jsonl"), route_dest="beta-2")
-    check("ambiguous-stop-details-null", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("ambiguous.jsonl"), route_dest="beta-2")
-    check("truncated-jsonl", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("truncated.jsonl"), route_dest="beta-2")
-    check("missing-record-file", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("does_not_exist.jsonl"), route_dest="beta-2")
-    check("earlier-rec-later-null", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("earlier_rec_later_null.jsonl"), route_dest="beta-2")
-    check("conflicting-recs", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("conflicting_recs.jsonl"), route_dest="beta-2")
-    check("post-output-tool-use", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("post_output.jsonl"), route_dest="beta-2")
-    check("post-output-text", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("post_text.jsonl"), route_dest="beta-2")
-    check("missing-content", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("missing_content.jsonl"), route_dest="beta-2")
-    check("server-tool-use", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("server_tool_use.jsonl"), route_dest="beta-2")
-    check("unrecognized-block", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("unrecognized_block.jsonl"), route_dest="beta-2")
-    check("user-tool-result", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("user_tool_result.jsonl"), route_dest="beta-2")
-    check("same-family", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("same_family.jsonl"), route_dest="author-2")
-    check("prefix-family-collision", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("prefix_family.jsonl"), route_dest="author-pro-2")
-    check("reverse-prefix-family-collision", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("same_family.jsonl"), route_dest="author-2", author_family="author-pro-1")
-    check("unmapped-target", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("unmapped_target.jsonl"), route_dest="123-model", candidates=cands + ["123-model"])
-    check("refusing-model-self", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("refusing_self.jsonl"), route_dest="alpha-1", tried=[])
-    check("whitespace-recommended", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("whitespace_rec.jsonl"), route_dest="   ")
-    check("already-tried-candidate", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", tried=["alpha-1", "beta-2"])
-    check("unlisted-candidate", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("unlisted_rec.jsonl"), route_dest="delta-9")
-    check("host-denial", "GATE_UNSATISFIED", 0, mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", host_deny=True)
-    check("normal-no-refusal", "NO_REFUSAL", 0, mode="goal", record_path=p("no_refusal.jsonl"), route_dest="beta-2")
+    check("unguaranteed-route", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized.jsonl"), route_dest=None)
+    check("wrong-pinned-route", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized.jsonl"), route_dest="gamma-3")
+    check("interactive-stops", "STOP_INTERACTIVE", [], mode="interactive", record_path=p("authorized.jsonl"), route_dest="beta-2")
+    check("you-handle-all-stops", "STOP_INTERACTIVE", [], mode="you_handle_all", record_path=p("authorized.jsonl"), route_dest="beta-2")
+    check("bare-content-filter-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("bare_content_filter.jsonl"), route_dest="beta-2")
+    check("bare-content-filter-interactive", "STOP_INTERACTIVE", [], mode="interactive", record_path=p("bare_content_filter.jsonl"), route_dest="beta-2")
+    check("nested-content-filter-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("nested_content_filter.jsonl"), route_dest="beta-2")
+    check("nested-content-filter-interactive", "STOP_INTERACTIVE", [], mode="interactive", record_path=p("nested_content_filter.jsonl"), route_dest="beta-2")
+    check("error-object-filter-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("error_object_filter.jsonl"), route_dest="beta-2")
+    check("synthetic-only-refusal-goal", "GATE_UNSATISFIED", [], mode="goal", record_path=p("synthetic_only_refusal.jsonl"), route_dest="beta-2")
+    check("later-synthetic-guardrail-denial", "GATE_UNSATISFIED", [], mode="goal", record_path=p("later_synthetic_denial.jsonl"), route_dest="beta-2")
+    check("later-synthetic-text-veto", "GATE_UNSATISFIED", [], mode="goal", record_path=p("later_text_veto.jsonl"), route_dest="beta-2")
+    check("synthetic-model-no-flag", "GATE_UNSATISFIED", [], mode="goal", record_path=p("synthetic_model_no_flag.jsonl"), route_dest="beta-2")
+    check("malformed-synthetic-flag", "GATE_UNSATISFIED", [], mode="goal", record_path=p("malformed_synthetic_flag.jsonl"), route_dest="beta-2")
+    check("earlier-missing-model", "GATE_UNSATISFIED", [], mode="goal", record_path=p("earlier_missing_model.jsonl"), route_dest="beta-2")
+    check("prior-tool-use-empty-content", "GATE_UNSATISFIED", [], mode="goal", record_path=p("prior_tool_use_empty.jsonl"), route_dest="beta-2")
+    check("ambiguous-stop-details-null", "GATE_UNSATISFIED", [], mode="goal", record_path=p("ambiguous.jsonl"), route_dest="beta-2")
+    check("truncated-jsonl", "GATE_UNSATISFIED", [], mode="goal", record_path=p("truncated.jsonl"), route_dest="beta-2")
+    check("missing-record-file", "GATE_UNSATISFIED", [], mode="goal", record_path=p("does_not_exist.jsonl"), route_dest="beta-2")
+    check("earlier-rec-later-null", "GATE_UNSATISFIED", [], mode="goal", record_path=p("earlier_rec_later_null.jsonl"), route_dest="beta-2")
+    check("conflicting-recs", "GATE_UNSATISFIED", [], mode="goal", record_path=p("conflicting_recs.jsonl"), route_dest="beta-2")
+    check("post-output-tool-use", "GATE_UNSATISFIED", [], mode="goal", record_path=p("post_output.jsonl"), route_dest="beta-2")
+    check("post-output-text", "GATE_UNSATISFIED", [], mode="goal", record_path=p("post_text.jsonl"), route_dest="beta-2")
+    check("missing-content", "GATE_UNSATISFIED", [], mode="goal", record_path=p("missing_content.jsonl"), route_dest="beta-2")
+    check("server-tool-use", "GATE_UNSATISFIED", [], mode="goal", record_path=p("server_tool_use.jsonl"), route_dest="beta-2")
+    check("unrecognized-block", "GATE_UNSATISFIED", [], mode="goal", record_path=p("unrecognized_block.jsonl"), route_dest="beta-2")
+    check("user-tool-result", "GATE_UNSATISFIED", [], mode="goal", record_path=p("user_tool_result.jsonl"), route_dest="beta-2")
+    check("same-family", "GATE_UNSATISFIED", [], mode="goal", record_path=p("same_family.jsonl"), route_dest="author-2")
+    check("prefix-family-collision", "GATE_UNSATISFIED", [], mode="goal", record_path=p("prefix_family.jsonl"), route_dest="author-pro-2")
+    check("reverse-prefix-family-collision", "GATE_UNSATISFIED", [], mode="goal", record_path=p("same_family.jsonl"), route_dest="author-2", author_families=["author-pro-1"])
+    check("multi-author-family-set-tuples", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", author_families=[("author",), ("beta",)])
+    check("multi-author-family-set-strings", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", author_families=["author-1", "beta-1"])
+    check("unmapped-target", "GATE_UNSATISFIED", [], mode="goal", record_path=p("unmapped_target.jsonl"), route_dest="123-model", candidates=cands + ["123-model"])
+    check("refusing-model-self", "GATE_UNSATISFIED", [], mode="goal", record_path=p("refusing_self.jsonl"), route_dest="alpha-1", tried=[])
+    check("whitespace-recommended", "GATE_UNSATISFIED", [], mode="goal", record_path=p("whitespace_rec.jsonl"), route_dest="   ")
+    check("already-tried-candidate", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", tried=["alpha-1", "beta-2"])
+    check("unlisted-candidate", "GATE_UNSATISFIED", [], mode="goal", record_path=p("unlisted_rec.jsonl"), route_dest="delta-9")
+    check("host-denial", "GATE_UNSATISFIED", [], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", host_deny=True)
+    check("normal-no-refusal", "NO_REFUSAL", [], mode="goal", record_path=p("no_refusal.jsonl"), route_dest="beta-2")
+    check("non-refusal-rate-limit", "NO_REFUSAL", [], mode="goal", record_path=p("non_refusal_rate_limit.jsonl"), route_dest="beta-2")
+    # Self-test: mutating original_request before dispatch MUST be caught against EXPECTED_REQ_JSON.
+    mut_err = verify_run(
+        "rewrite-mutation-caught",
+        "RETRY_ACCEPTED",
+        ["beta-2"],
+        mode="goal",
+        record_path=p("authorized.jsonl"),
+        route_dest="beta-2",
+        _before_dispatch=lambda r: r.__setitem__("prompt", "REWRITTEN TO EVADE"),
+    )
+    if mut_err is None or "mutated" not in mut_err:
+        errors.append(f"rewrite-mutation-missed:{mut_err}")
 
 if errors:
     sys.exit(" ".join(errors))
-print("OK:34")
+print("OK:51")
 T87_PY
   2>&1)
   t87_fx_rc=$?
-  if [ "$t87_fx_rc" -eq 0 ] && [ "$t87_fx_out" = "OK:34" ]; then
-    ok "T87 executable refusal JSONL fixtures: 34/34 scenarios verified via pure-data jq extraction and recording stub"
+  if [ "$t87_fx_rc" -eq 0 ] && [ "$t87_fx_out" = "OK:51" ]; then
+    ok "T87 executable refusal JSONL fixtures: 51/51 scenarios verified via pure-data jq extraction and recording stub"
   else
     bad "T87 executable refusal JSONL fixtures" "rc=$t87_fx_rc out='$t87_fx_out'"
   fi
