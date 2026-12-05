@@ -9,7 +9,7 @@ Every model-authored review below uses the canonical artifact-author selector in
 1. **User approves track.**
 2. **Spec.** Survey first per [industry-survey.md](industry-survey.md); its evidence goes into the spec and, unchanged, to the architect and the blind second designer. Then take the approaches from `/fc-brainstorm`, settle decisions with `/fc-grill-me`, and write the spec (*Think first* in `/fc-build-or-fix`). When the change alters a user-visible interface, fold a `feature-crew:fc-designer` brief into the spec; write it inline without them only after an explicit skip. Path: `docs/specs/YYYY-MM-DD-<topic>-design.md`. Hard cap **1000 words** — over the cap, decompose into sub-projects, each with its own spec → plan cycle.
 3. **Cross-audit the spec.** Dispatch with the selected override in one-clue mode. Focus on must-pass criteria and test strategy. Address CRITICAL findings before asking for approval.
-4. **User approves the spec.** Hard gate. Verify this happened — a spec file on disk is not approval. Under autonomy, the recorded waiver (*Think first* in `/fc-build-or-fix`) is the evidence.
+4. **User approves the spec.** Hard gate. Verify this happened — a spec file on disk is not approval. Under autonomy, the recorded waiver (*Think first* in `/fc-build-or-fix`) is the evidence. For a user-visible interface, the recorded preview vote (hard gate 2) is needed too.
 5. **Architect.** Dispatch `feature-crew:fc-architect` with an explicit `model` override from the authoring rule in `/fc-build-or-fix`, the full spec text inline, plus project structure and tech constraints. Record its actual author model before plan QA. Plan cap **500 lines**. Over the cap, the architect decomposes; if irreducible, escalate to the user for re-scoping. In parallel, dispatch the blind second designer per [design-check.md](design-check.md), then resume the architect with its sketch to compare and reconcile in the plan.
 6. **Cross-audit the plan.** Dispatch with the selected override in one-clue mode. Focus on tasks that trace to no requirement, requirements with no task, components that duplicate existing code or fail the fitness check, placeholders, and naming drift. Address CRITICAL findings before approval.
 7. **User approves the plan.** Hard gate. Under autonomy, the recorded waiver is the evidence.
@@ -20,17 +20,17 @@ Every model-authored review below uses the canonical artifact-author selector in
 
 ## Worked example
 
-> "Build OAuth + SAML auth." (Illustrative. In Claude Code the same rules request `model: opus` for authoring and `model: sonnet` for review; a relay may route `sonnet` to GPT-6 Astra, and the records decide the families.)
+> "Build OAuth + SAML auth." (Illustrative. Families A and B stand for whatever the candidate list holds; the records decide the families.)
 >
-> PM proposes Complex in an Opus-family session. `/fc-brainstorm` returns a chosen approach; `/fc-grill-me` returns settled provider/session/RBAC decisions. Spec written, 850 words. The harness records an Opus-family author, selecting `model: sonnet`; the recorded reviewer is GPT-6 Astra. The audit flags a missing logout criterion → addressed → user approves.
+> PM proposes Complex in a family-A session. `/fc-brainstorm` returns a chosen approach; `/fc-grill-me` returns settled provider/session/RBAC decisions. Spec written, 850 words. The harness records a family-A author, so the selector requests the first family-B candidate, which hits a rate limit, so the next candidate outside family A reviews it and the substitution is recorded. The audit flags a missing logout criterion → addressed → user approves.
 >
-> `fc-architect`, requested with `model: opus` under the authoring rule, returns a 380-line plan, 12 tasks. Its recorded model is Opus, so the selector requests `model: sonnet`; the recorded reviewer is GPT. The audit passes → user approves. These families are observed, not inferred from aliases; a substituted same-family reviewer would leave the gate unsatisfied.
+> `fc-architect`, requested as the session family's first candidate under the authoring rule, returns a 380-line plan, 12 tasks. Its recorded model is family A, so the selector requests the first family-B candidate; the recorded reviewer is family B. The audit passes → user approves. These families are observed, not inferred from aliases; a substituted same-family reviewer would leave the gate unsatisfied.
 >
-> 4 tasks are independent (DB schema, OAuth config, SAML config, login shell) → parallel. 8 are sequenced. Developers requested with `model: opus` under the authoring rule record as Opus; each QA and final dispatch records artifact identity, recorded author model, author family, and selected override first, then checks the recorded reviewer model.
+> 4 tasks are independent (DB schema, OAuth config, SAML config, login shell) → parallel. 8 are sequenced. Developers requested as the session family's first candidate under the authoring rule record as family A; each QA and final dispatch records artifact identity, recorded author model, author family, and selected override first, then checks the recorded reviewer model.
 >
 > Per-task QA catches a CRITICAL: session token not invalidated on logout. Fixed in one dev cycle. `fc-tech-lead` approves. PR opened.
 >
-> `Cost: 17 dispatches, ~30M dispatch tokens, ~3h wall-clock, models: Opus + GPT (recorded)`
+> `Cost: 18 dispatches, ~30M dispatch tokens, ~3h wall-clock, models: <family A> + <family B> (recorded)`
 
 ## Failure modes
 
