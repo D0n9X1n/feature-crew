@@ -4123,6 +4123,9 @@ fi
 # No framework file names a model or model family (#83): candidates come from
 # the session's local lists and APIs, so a named model is a hardcoded pick that
 # goes stale. Tests and the wiki may name models as fixtures or examples.
+# Best-effort alarm, not proof: no regex lists every model name, so a prose
+# pick with an unlisted name can still pass (follow-up #86). The
+# canonical rule and the cross-family review are the real guard.
 t85_names='\b(opus|sonnet|haiku|fable|gpt|gemini|grok|astra|llama|mistral|mixtral|qwen|deepseek|gemma|cohere|phi|nova|jamba|titan|palm|bard|o[0-9])\b|\b(claude|command)-[a-z0-9.-]*[0-9][a-z0-9.-]*|\bcommand-r\b'
 # Structure, not just names: no framework file assigns a model at all, so any
 # `model:` or `"model":` value is a hardcoded pick whatever its name.
