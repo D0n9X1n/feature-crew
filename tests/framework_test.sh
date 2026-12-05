@@ -2486,6 +2486,16 @@ if not re.fullmatch(r"\d+\.\d+\.\d+", str(plugin.get("version", ""))): errs.appe
 if not (plugin.get("author") or {}).get("name"): errs.append("plugin-author")
 if plugin.get("repository") != "https://github.com/D0n9X1n/feature-crew": errs.append("plugin-repository")
 if plugin.get("license") != "MIT": errs.append("plugin-license")
+# The directory discovers this filename even on CLI versions without an icon manifest key.
+icon = pathlib.Path(".claude-plugin/icon.png")
+if not icon.is_file():
+    errs.append("directory-icon-missing")
+else:
+    import struct
+    data = icon.read_bytes()
+    if not (data[:16] == b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" and data[16:24] == struct.pack(">II", 512, 512)
+            and data[-12:] == bytes.fromhex("0000000049454e44ae426082") and len(data) < 2_000_000):
+        errs.append("directory-icon-invalid")
 for key in ("skills", "agents", "commands"):
     if key in plugin: errs.append(f"plugin-overrides-default-{key}-path")
 if market.get("name") != "feature-crew": errs.append("marketplace-name")
@@ -3416,6 +3426,23 @@ nested-link|target does not exist: Missing-Nested|printf '\n[a [b] c](Missing-Ne
 quote-def|target does not exist: Missing-Quote|printf '\n> [q]: Missing-Quote\n' >> wiki/Home.md
 nextline-def|target does not exist: Missing-Next|printf '\n[n]:\n  Missing-Next\n' >> wiki/Home.md
 multiline-def|target does not exist: Missing-Label|printf '\n[multi\nlabel]: Missing-Label\n' >> wiki/Home.md
+sidebar-required|shared sidebar is missing|rm wiki/_Sidebar.md
+sidebar-chinese-default|Chinese section must start collapsed|t67_sub wiki/_Sidebar.md '<details lang="zh-CN">' '<details lang="zh-CN" open>'
+sidebar-missing-group|sidebar task headings|sed -i.bak '/^### Contribute$/d' wiki/_Sidebar.md
+sidebar-renamed-group|sidebar task headings|t67_sub wiki/_Sidebar.md '### 工作原理' '### 入门'
+sidebar-default|English section must start expanded|t67_sub wiki/_Sidebar.md ' open>' '>'
+sidebar-close|unclosed sidebar section|python3 -c 'from pathlib import Path;p=Path("wiki/_Sidebar.md");p.write_text(p.read_text().rstrip().removesuffix("</details>"))'
+sidebar-empty-label|unsupported sidebar markup|sed -i.bak '/](Home)$/s/\[.*\]/[]/' wiki/_Sidebar.md
+sidebar-unpaired-special|page files need a flat ASCII name|cp wiki/_Sidebar.md wiki/_Sidebar-zh-CN.md
+sidebar-target|sidebar target does not exist|t67_sub wiki/_Sidebar.md '](Usage-zh-CN)' '](Missing-Guide)'
+sidebar-language|wrong language in sidebar section|t67_sub wiki/_Sidebar.md '](Usage-zh-CN)' '](Usage)'
+sidebar-duplicate|duplicate sidebar link|t67_sub wiki/_Sidebar.md '](Usage)' '](Home)'
+sidebar-summary-boundary|blank line after sidebar summary|sed -i.bak '/<summary>.*English.*<\/summary>/{n;d;}' wiki/_Sidebar.md
+sidebar-link-html|unsupported sidebar markup|t67_sub wiki/_Sidebar.md '[Overview](Home)' '[<b>Overview</b>](Home)'
+sidebar-task-heading|unsupported sidebar markup|t67_sub wiki/_Sidebar.md '### Start here' '**Start here**'
+sidebar-order|sidebar groups or link order differ|t67_sub wiki/_Sidebar.md '](Home-zh-CN)' '](SWAP)' && t67_sub wiki/_Sidebar.md '](Usage-zh-CN)' '](Home-zh-CN)' && t67_sub wiki/_Sidebar.md '](SWAP)' '](Usage-zh-CN)'
+sidebar-coverage|missing sidebar link to Architecture-zh-CN|sed -i.bak '/](Architecture-zh-CN)/d' wiki/_Sidebar.md
+sidebar-html|unsupported sidebar markup|printf '\n<script>bad</script>\n' >> wiki/_Sidebar.md
 T67
   rm -rf -- "$t67_dir"
   if [ -z "$t67_missed" ]; then
