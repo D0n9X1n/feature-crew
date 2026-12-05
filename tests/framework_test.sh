@@ -4537,10 +4537,16 @@ WRAP = r'[`\'"*_]*'
 MOD_STOP = r'(?:(?:request|use|prefer|pick|dispatch|select|choose|assign)s?|as|for|but|then|else|if|unless|while|when|' + ROLE_WORDS + r')'
 MOD_TOK = r'(?!' + WRAP + r'\b' + MOD_STOP + r'\b)' + r'\(?' + WRAP + r'[A-Za-z0-9_#&\'/-]+(?:\.[A-Za-z0-9_#&\'/-]+)*' + WRAP + r'\)?'
 OBJ_CHAR = r'(?:(?!\.(?:\s|$)|:(?:\s|$)|[;\n?!|]|,\s*(?:then|but|so|however|otherwise|while|when|if|unless)\b).)'
+AUTHOR_ARTIFACT = r'(?:(?:the|a|an|this|implementation|design|technical|project)\s+)*(?:spec(?:ification)?s?|plans?|tests-as-spec)\b'
+AUTHOR_ACTION = r'(?:writ(?:e|ing)|draft(?:ing)?|author(?:ing)?)\s+' + AUTHOR_ARTIFACT
+ROLE_TAIL = (
+    r'(?:as|for)\s+(?:' + MOD_TOK + r',?\s+){0,8}?' + WRAP + r'\b(?:' + ROLE_WORDS + r'|models?)\b' + WRAP
+    + r'|for\s+(?:authoring\b|' + AUTHOR_ARTIFACT + r')'
+    + r'|(?:to|when|while)\s+(?:review(?:ing)?\b|audit(?:ing)?\b|validat(?:e|ing)\b|' + AUTHOR_ACTION + r')'
+)
 ROLE_TAIL_CORE = (
     r'(?P<obj>' + OBJ_CHAR + r'{1,100}?)\s+(?:'
-    + r'(?:as|for)\s+(?:' + MOD_TOK + r',?\s+){0,8}?' + WRAP + r'\b(?:' + ROLE_WORDS + r'|models?)\b' + WRAP
-    + r'|(?:to|when|while)\s+(?:review(?:ing)?|audit(?:ing)?|validat(?:e|ing))\b)'
+    + ROLE_TAIL + r')'
 )
 ROLE_START_RE = re.compile(r'^(?P<verb>' + ROLE_VERBS + r')[*_]*\s+' + ROLE_TAIL_CORE, re.I)
 ROLE_CONT_RE = re.compile(r'^\s*(?:,?\s*(?:or|and|not)\s+|,\s+)' + ROLE_TAIL_CORE, re.I)
@@ -4776,7 +4782,7 @@ ROUTE_TO_RE = re.compile(
 HAVE_ROLE_RE = re.compile(
     r'(?:^|[.;:!?\n|]\s*|\s+)'
     r'(?:have|let|make)\s+(?P<obj>' + OBJ_CHAR + r'{1,60}?)\s+'
-    r'(?:review|audit|validate|check\s+the\s+spec|critique)\b',
+    r'(?:(?:review|audit|validate|check\s+the\s+spec|critique)\b|' + AUTHOR_ACTION + r')',
     re.I,
 )
 COLON_ROLE_RE = re.compile(
@@ -4809,8 +4815,7 @@ PASSIVE_ROLE_RE = re.compile(
     r'(?:(?:must|should|shall|will|can|may)\s+be|is|are)\s+'
     r'(?:(?:always|only|preferably|first|strictly|exclusively)\s+)*'
     r'(?:requested|used|preferred|picked|dispatched|selected|chosen|assigned|run|called|invoked|required)\s+'
-    + r'(?:(?:as|for)\s+(?:' + MOD_TOK + r',?\s+){0,8}?' + WRAP + r'\b(?:' + ROLE_WORDS + r'|models?)\b' + WRAP
-    + r'|(?:to|when|while)\s+(?:review(?:ing)?|audit(?:ing)?|validat(?:e|ing))\b)',
+    + r'(?:' + ROLE_TAIL + r')',
     re.I,
 )
 FRONT_ROLE_RE = re.compile(
@@ -5073,6 +5078,13 @@ if command -v python3 >/dev/null 2>&1; then
     'Use `aurora` as the developer.|aurora'
     'Use `aurora` as the designer.|aurora'
     'The architect must be `aurora`.|aurora'
+    'Dispatch `aurora` to write the spec.|aurora'
+    'Use `aurora` to author the plan.|aurora'
+    'Pick `aurora` for the plan.|aurora'
+    'Use `aurora` for tests-as-spec.|aurora'
+    'Use `aurora` for authoring.|aurora'
+    'Have `zenith` write the plan.|zenith'
+    'Have `zenith` draft the implementation plan.|zenith'
   )
   for t85_case in "${t85_prose_pos[@]}"; do
     IFS='|' read -r t85_line t85_want_toks <<< "$t85_case"
@@ -5156,6 +5168,9 @@ if command -v python3 >/dev/null 2>&1; then
     'Use the first eligible candidate as the developer.'
     'Dispatch `feature-crew:fc-designer` as the designer.'
     'The model for code review must be a different family.'
+    'Use the selected candidate to write the spec.'
+    'Have the developer draft the implementation plan.'
+    'Use `docs/spec.md` for the plan.'
   )
   for t85_line in "${t85_prose_neg[@]}"; do
     printf '%s\n' "$t85_line" >> "$t85_mut/agents/fc-designer.md"
