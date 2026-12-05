@@ -1852,7 +1852,7 @@ for t54_cmd in 'claude plugin marketplace add D0n9X1n/feature-crew' 'claude plug
   grep -qF "$t54_cmd" README.md || case_err="$case_err readme-missing:${t54_cmd// /_}"
 done
 sed -n '/^## Updating$/,/^## /p' wiki/Usage.md | grep -qF '/fc-update' || case_err="$case_err update-section-does-not-name-fc-update"
-t54_heads=$(grep -E '^#{1,6} ' README.md | tr '\n' '|')
+t54_heads=$(grep -E '^#{1,6} ' README.md | sed '1s/^# <img [^>]*> /# /' | tr '\n' '|')
 [ "$t54_heads" = "# Feature-Crew|## Quick start|## Features|" ] || case_err="$case_err README-headings=$t54_heads"
 count=$(wc -l < README.md | tr -d ' ')
 [ "$count" -le 40 ] || case_err="$case_err README-lines=$count(want<=40)"
@@ -2488,6 +2488,9 @@ if plugin.get("repository") != "https://github.com/D0n9X1n/feature-crew": errs.a
 if plugin.get("license") != "MIT": errs.append("plugin-license")
 # The directory discovers this filename even on CLI versions without an icon manifest key.
 icon = pathlib.Path(".claude-plugin/icon.png")
+heading = pathlib.Path("README.md").read_text(encoding="utf-8").splitlines()[0]
+if heading != f'# <img src="{icon.as_posix()}" width="48" height="48" alt=""> Feature-Crew':
+    errs.append("readme-heading-must-show-shipped-icon")
 if not icon.is_file():
     errs.append("directory-icon-missing")
 else:
@@ -2547,6 +2550,26 @@ else
   bash scripts/check-release-version.sh "$t73_version" >/dev/null 2>&1 && case_err="$case_err tag-without-v-accepted"
 fi
 installer_result "T73 release version check accepts only v + plugin.json version"
+
+# A valid producer JSON round trip is not proof that the existing reader accepts it.
+# Use a private fixture: the same real CLI, path and tag fail before the repair and pass after it.
+t73_replay() (
+  set -eu
+  root="$scratch_root/contract-replay"
+  mkdir -p "$root/scripts" "$root/.claude-plugin"
+  cp scripts/check-release-version.sh "$root/scripts/"
+  cd "$root"
+  printf '%s\n' '{"release_version":"1.0.0"}' > .claude-plugin/plugin.json
+  python3 -c 'import json; d=json.load(open(".claude-plugin/plugin.json")); assert json.loads(json.dumps(d))["release_version"] == "1.0.0"' || exit 1
+  invocation=(bash scripts/check-release-version.sh v1.0.0)
+  if "${invocation[@]}" > before.log 2>&1; then exit 1; fi
+  grep -Fq "KeyError: 'version'" before.log || exit 1
+  printf '%s\n' '{"version":"1.0.0"}' > .claude-plugin/plugin.json
+  "${invocation[@]}" > after.log 2>&1 || exit 1
+  grep -Fxq 'release tag v1.0.0 matches plugin.json version 1.0.0' after.log
+)
+if t73_replay; then ok "T73 original CLI replay: producer round trip green, real consumer rejects renamed field then accepts repair";
+else bad "T73 original CLI replay" "expected the same reader invocation to distinguish a renamed field from the compatible repair"; fi
 
 # ---------------------------------------------------------------- T74
 # On Copilot CLI the gate reads ~/.copilot/session-state/<session>/events.jsonl.
@@ -3899,6 +3922,11 @@ t82_rules=(
   'shortcut-mark|small|^## Shortcuts$|^## |A deliberate shortcut with a known limit carries a code comment: `shortcut: <the limit>, <when to upgrade>`.'
   'bof-jdi-small|bof|^### Just Do It$|^### |3. Make the smallest complete change per [reference/smallest-change.md](reference/smallest-change.md).'
   'bof-standard-small|bof|^### Standard$|^### |minimal code per [reference/smallest-change.md](reference/smallest-change.md)'
+  'fix-surface|run|^## Runtime proof$|^## |For a bug, rerun the original safe action at the same entry point with the same input and expected result; show the failure before the fix and the passing result after it.'
+  'fix-replay-safety|run|^## Runtime proof$|^## |If replay is unsafe or unavailable, report the original surface as `Not checked`; never repeat a destructive or external side effect for proof.'
+  'consumer-check|qacode|^## What to look for$|^## |When a serialized, persisted, or public contract changes, name one compatibility assumption and exercise a real downstream reader with representative data.'
+  'consumer-unknown|qacode|^## What to look for$|^## |If that check is unsafe or unavailable, name the reader, unverified assumption, and consequence under `Not checked`.'
+  'standalone-consumer|review|^## 2 — Pick lenses$|^## |For a changed data contract, apply the downstream-reader check in [QA code](../../agents/fc-qa-code.md).'
   'run-load|run|^## Change size$|^## |Load [smallest-change.md](smallest-change.md) before writing production code, and paste it into every developer task.'
   'complex-paste|complex|^8\. \*\*Implementation|^9\. |Paste each task'"'"'s full text inline, with [smallest-change.md](smallest-change.md),'
   'dev-green|dev|^## TDD, non-negotiable$|^## |apply the smallest-change rules pasted into your task'
@@ -3969,7 +3997,7 @@ fi
 # graders/*.md with a known type; results/ stays out of git. The suite itself
 # costs model calls and runs by hand (Development and Release), not here.
 t82b_err=""
-t82b_cases=(evals/routes-build-request evals/reuses-existing-helper evals/marks-shortcut)
+t82b_cases=(evals/routes-build-request evals/reads-signup-rule evals/reuses-existing-helper evals/marks-shortcut)
 for t82b_case in "${t82b_cases[@]}"; do
   [ -f "$t82b_case/prompt.md" ] || { t82b_err="$t82b_err $t82b_case:no-prompt"; continue; }
   head -1 "$t82b_case/prompt.md" | grep -qx -- '---' || t82b_err="$t82b_err $t82b_case:no-frontmatter"
@@ -3989,6 +4017,30 @@ for t82b_case in evals/reuses-existing-helper evals/marks-shortcut; do
     || t82b_err="$t82b_err $t82b_case:scaffold"
 done
 git check-ignore -q evals/results/x || t82b_err="$t82b_err results-not-ignored"
+# Execute the declared count predicate against a small tool trace, without running a paid model.
+if ! python3 - <<'ROUTE_CONTROL'
+from pathlib import Path
+import json, re, yaml
+root = Path("evals")
+positive, negative = (root / name for name in ("routes-build-request", "reads-signup-rule"))
+def metadata(path):
+    return yaml.safe_load(path.read_text(encoding="utf-8").split("---", 2)[1])
+pg = metadata(positive / "graders/skill-fired.md")
+ng = metadata(negative / "graders/no-build.md")
+assert ng["type"] == "tool_used" and ng["tool"] == "Skill" and ng["arm"] == "both"
+assert (ng["min"], ng["max"]) == (0, 0) and ng["input_match"] == pg["input_match"]
+for name, expected in [(None, True), ("fc-explain", True), ("fc-build-or-fix-extra", True), ("fc-build-or-fix", False), ("feature-crew:fc-build-or-fix", False)]:
+    count = int(name is not None and bool(re.search(ng["input_match"], json.dumps({"skill": name}))))
+    assert (ng["min"] <= count <= ng["max"]) == expected, name
+    assert (pg.get("min", 1) <= count <= pg.get("max", float("inf"))) != expected, name
+snippets = [re.findall(r"```python\n(.*?)\n```", (case / "prompt.md").read_text(encoding="utf-8"), re.S) for case in (positive, negative)]
+assert len(snippets[0]) == 1 and snippets[0] == snippets[1], "routing pair needs the same inline fixture"
+answer = metadata(negative / "graders/signup-decisions.md")
+assert answer["type"] == "regex" and answer.get("target", "last_message") == "last_message"
+assert answer.get("match", "contains") == "contains" and re.search(answer["pattern"], "ACCEPT REJECT")
+assert not any(re.search(answer["pattern"], wrong) for wrong in ("REJECT ACCEPT", "ACCEPT ACCEPT", "REJECT REJECT", "NOT ACCEPT REJECT", ""))
+ROUTE_CONTROL
+then t82b_err="$t82b_err routing-control-contract"; fi
 # QA (v6.5.0): an empty marker, an unused import, and a writer with no shell
 # to run its failing test each passed the first suite. The graders must check
 # a limit and trigger and an actual call, and the documented run grants a
@@ -4001,7 +4053,7 @@ grep -qF "pattern: '#[ \\t]*shortcut:[ \\t]*[^,\\s][^,\\n]*,[ \\t]*\\S'" \
 for t82b_doc in wiki/Development-and-Release.md wiki/Development-and-Release-zh-CN.md; do
   grep -qF -- '--allow-tools Edit Write "Bash(python3 *)"' "$t82b_doc" || t82b_err="$t82b_err $t82b_doc:no-shell-grant"
 done
-[ -z "$t82b_err" ] && ok "T82b eval suite: 3 cases, result + process graders, strict markers, shell grant documented" \
+[ -z "$t82b_err" ] && ok "T82b eval suite: ${#t82b_cases[@]} cases, result + process graders, strict markers, shell grant documented" \
                     || bad "T82b eval suite" "$t82b_err"
 
 # ---------------------------------------------------------------- T83

@@ -69,6 +69,8 @@ The suite checks that rules are present, not that they change what the model doe
 claude plugin eval . --scaffold --allow-tools Edit Write "Bash(python3 *)" --runs 2 --max-cost-usd 5 --no-publish
 ```
 
+The routing pair asks about the same inline signup rule. A change request should call `fc-build-or-fix`; a question about the current rule should answer correctly without calling that skill. To run only those two cases on the local checkout: `claude plugin eval . --tag routing --ablation none --runs 2 --concurrency 1 --max-cost-usd 2 --no-publish`. Inspect the tool-call grades as well as the answers. These live trials are separate from the offline CI grader and the safe release-version reader replay.
+
 ## Layout
 
 ```text
