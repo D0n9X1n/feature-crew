@@ -75,12 +75,13 @@ fi
 # (framework-cap-override, 2026-10-24), then from 1251 to 1289 for the Ponytail
 # and Impeccable practices (framework-cap-override, 2026-11-09: the user
 # approved a large budget). It is the new total + 1: any growth needs another
-# override.
+# override. v6.6.0 (#83-#85) shrank the total to 1286, so the ratchet tightens
+# to 1287.
 total=$(framework_files | xargs wc -l | tail -1 | awk '{print $1}')
-if [ "${total:-99999}" -le 1500 ] && [ "${total:-99999}" -lt 1289 ]; then
-  ok "T2 framework total = ${total} (<=1500, and < 1289 baseline)"
+if [ "${total:-99999}" -le 1500 ] && [ "${total:-99999}" -lt 1287 ]; then
+  ok "T2 framework total = ${total} (<=1500, and < 1287 baseline)"
 else
-  bad "T2 framework total" "total=${total}; need <=1500 AND <1289 (baseline before this change)"
+  bad "T2 framework total" "total=${total}; need <=1500 AND <1287 (baseline before this change)"
 fi
 
 # ---------------------------------------------------------------- T3
@@ -472,11 +473,11 @@ t61_rules=(
   'The first author compares both in a table — `agree | differ | chosen and why` — recorded in the spec or plan.'
   'The second designer is an input, not an author: record its recorded model in the gate record.'
   'It never replaces the cross-family audit, which reviews the reconciled artifact.'
-  'Unknown provenance, a family collision, or an unavailable dispatch stops the step, as the selector does.'
+  'Unknown provenance, a family collision, or an unavailable dispatch fails that dispatch over to the next candidate, and stops the step when none is left, as the selector does.'
   'means all of: reversible; one unambiguous design that extends an existing pattern; objectively verifiable; no new component, interface, or dependency; no unresolved decision. Record the reason in the spec.'
   'Complex work is never exempt'
   'approval waivers do not waive this step.'
-  'Exception: the blind second design runs alongside the first ([reference/design-check.md](reference/design-check.md)).'
+  'Exception: the blind second design runs alongside the first ([reference/design-check.md](reference/design-check.md))'
   'files (each with its one job and the existing code it extends) · component map · 3–8 behavior bullets'
   'Run [reference/design-check.md](reference/design-check.md); the `/fc-brainstorm` panel is its second opinion, and after an explicit skip its blind second opinion applies unless the design is super straightforward.'
   'In parallel, dispatch the blind second designer per [design-check.md](design-check.md)'
@@ -766,14 +767,12 @@ grep -q 'feature-crew ' .github/workflows/release.yml     || t31_err="$t31_err w
 b=skills/fc-build-or-fix/SKILL.md
 t32_err=""
 selector=$(sed -n '/^## Cross-family audit/,/^## Dispatch/p' "$b")
-# The agent chooses the pair itself, in any harness: the two most capable
-# models it can dispatch, from different families (#54, #57).
-echo "$selector" | grep -qiE 'review pair.*two most capable.*different mapped families' \
-  || t32_err="$t32_err review-pair-missing"
-echo "$selector" | grep -qiE 'Claude Code.*`opus`.*`sonnet`' || t32_err="$t32_err claude-code-pair-example-missing"
-echo "$selector" | grep -qiE 'Copilot.*Opus.*GPT-6 Astra' || t32_err="$t32_err copilot-pair-example-missing"
-echo "$selector" | grep -qiE 'first pair member outside.*author family' \
-  || t32_err="$t32_err pair-reviewer-rule-missing"
+# The agent builds a ranked candidate list at each gate, only from the
+# session's local model lists and APIs; no model is named (#54, #57, #83).
+echo "$selector" | grep -qiE 'ranked \*\*candidate list\*\*.*local model lists.*APIs' \
+  || t32_err="$t32_err candidate-list-missing"
+echo "$selector" | grep -qiE 'first candidate outside.*author family' \
+  || t32_err="$t32_err candidate-reviewer-rule-missing"
 echo "$selector" | grep -qiE 'non-Sonnet.family' && t32_err="$t32_err stale-sonnet-centric-rule"
 echo "$selector" | grep -qF 'Opus and Sonnet as the pair' && t32_err="$t32_err stale-opus-sonnet-pair"
 echo "$selector" | grep -qiE 'Agent.*model.*override|explicit.*model.*override' \
@@ -788,7 +787,7 @@ echo "$selector" | grep -qiE 'same.family.*GATE UNSATISFIED|GATE UNSATISFIED.*sa
   || t32_err="$t32_err collision-not-fail-closed"
 echo "$selector" | grep -qiE '(failure|unavailable).*(GATE UNSATISFIED)|GATE UNSATISFIED.*(failure|unavailable)' \
   || t32_err="$t32_err dispatch-failure-not-fail-closed"
-echo "$selector" | grep -qiE 'no fallback|never.*fallback|do not.*fallback' \
+echo "$selector" | grep -qiE 'never (fall back|fails over) to the author.s family' \
   || t32_err="$t32_err author-family-fallback-not-banned"
 echo "$selector" | grep -qiE 'tests-as-spec.*author family|author family.*tests-as-spec' \
   || t32_err="$t32_err tests-as-spec-provenance-missing"
@@ -804,10 +803,10 @@ echo "$selector" | grep -qiE 'recorded reviewer model.*author.s family.*GATE UNS
   || t32_err="$t32_err recorded-family-collision-not-fail-closed"
 echo "$selector" | grep -qiE 'third family.*recorded as a substitution.*stands' \
   || t32_err="$t32_err third-family-substitution-not-recorded"
-echo "$selector" | grep -qiE 'skip.*member.*this session.s record shows.*author.s family' \
+echo "$selector" | grep -qiE 'skip.*candidate.*this session.s record shows.*author.s family' \
   || t32_err="$t32_err recorded-alias-collision-not-skipped"
-echo "$selector" | grep -qiE 'no member.*left.*same.family collision' \
-  || t32_err="$t32_err exhausted-pair-not-collision"
+echo "$selector" | grep -qiE 'no candidate.*left.*same.family collision' \
+  || t32_err="$t32_err exhausted-candidates-not-collision"
 echo "$selector" | grep -qF '(reference/gate-provenance.md)' \
   || t32_err="$t32_err provenance-reference-not-linked"
 # A hard-gate reviewer that delegates hides models from its own record, and
@@ -820,25 +819,26 @@ t32_calls=$(git grep -cF "reviewer record's tool calls" -- '*.md' 2>/dev/null | 
 # The delegated-reviewer predicate is stated once, in the canonical rule; other docs link to it.
 t32_pred=$(git grep -cF '`Agent`, `Skill`, or `Workflow`' -- '*.md' 2>/dev/null | awk -F: '{ n += $NF } END { print n + 0 }')
 [ "$t32_pred" = "1" ] || t32_err="$t32_err reviewer-delegation-predicate-stated-${t32_pred}-times"
-# Each selector clause and each worked outcome is pinned literally, so rewriting
-# one (an Opus author sent to `opus`, a lost family requirement) fails its own
-# check, not just a regex. The agent chooses the pair; no harness config (#57).
+# Each selector clause is pinned literally, so rewriting one (a refusal sent
+# to another model, a verdict re-dispatched, a lost family requirement) fails
+# its own check, not just a regex. Candidates come only from local model lists
+# and APIs; no model is named (#83). Failover is for infrastructure, never for
+# a verdict or a safety refusal (#84).
 t32_pair_labels=(
-  choose-pair most-capable-cross-family harness-examples request-own-way no-relay-probe
-  pair-recorded fewer-than-two-families opus-author-to-sonnet other-author-to-opus
-  example-pair-condition alias-scope
+  build-candidates candidate-sources request-own-way candidates-recorded no-outside-candidate
+  record-before-verdict failover-next-candidate verified-verdict-stands safety-refusal-stops
+  alias-scope
 )
 t32_pair_rules=(
-  'At each gate, choose the **review pair** yourself'
-  'the two most capable models you can dispatch, from different mapped families, most capable first'
-  'such as Opus and GPT: Claude Code `opus` and `sonnet` (a relay may route `sonnet` to GPT-6 Astra; the record decides), or GitHub Copilot Opus, GPT-6 Astra'
+  'At each gate, build a ranked **candidate list** yourself'
+  'only from the models this session'"'"'s local model lists and APIs offer'
   'Request each model the way your harness does'
-  'never look behind a model into a relay or gateway'
-  'Record the pair in the gate record'
-  'fewer than two qualifying families → `GATE UNSATISFIED`'
-  'an Opus-family author is reviewed by `sonnet`'
-  'any other author by `opus`'
-  'with Opus and GPT as the pair, requested in Claude Code as `opus` and `sonnet`'
+  'Record the candidate list in the gate record'
+  'no candidate outside the author family set → `GATE UNSATISFIED`'
+  'The record is checked before any verdict counts.'
+  'If the selected model is unavailable, errors, hits a usage or rate limit, or its record fails the checks below, its verdict is not counted; dispatch the next candidate outside the author family set and record the substitution.'
+  'A verified verdict stands; never re-dispatch to change it.'
+  'A provider safety refusal stops the step and is reported; never reroute it to another model.'
   'In Claude Code, use family aliases for requests, not version-specific IDs; other harnesses use their own model names'
 )
 t32_pair_contract() { # selector text
@@ -868,10 +868,10 @@ if [ -z "$t32_pair_out" ]; then
         "got '${t32_mut_out:-<empty>}', want ' ${t32_pair_labels[$t32_i]}'"
     fi
   done
-  # Rewrites that send an author to its own family must fail.
-  for t32_case in 'opus-author-sent-to-opus|an Opus-family author is reviewed by `sonnet`|an Opus-family author is reviewed by `opus`|opus-author-to-sonnet' \
-                  'other-author-sent-to-sonnet|any other author by `opus`|any other author by `sonnet`|other-author-to-opus' \
-                  'once-per-session|At each gate, choose|Only once per session, choose|choose-pair'; do
+  # Rewrites that reroute a refusal, re-dispatch a verdict, or freeze the list must fail.
+  for t32_case in 'refusal-rerouted|never reroute it to another model|then dispatch the next candidate|safety-refusal-stops' \
+                  'verdict-redispatched|A verified verdict stands; never re-dispatch to change it.|A verdict may be re-dispatched.|verified-verdict-stands' \
+                  'once-per-session|At each gate, build|Only once per session, build|build-candidates'; do
     IFS='|' read -r t32_label t32_from t32_to t32_want <<<"$t32_case"
     t32_mut_out=$(t32_pair_contract "${selector/"$t32_from"/$t32_to}")
     if [ "$t32_mut_out" = " $t32_want" ]; then
@@ -1243,7 +1243,7 @@ echo "$selector" | grep -qF '(reference/gate-provenance.md)' \
   || t55_err="$t55_err provenance-reference-not-linked"
 if [ -f "$provenance" ]; then
   record=$(sed -n '/^## Read the record/,/^## /p' "$provenance")
-  families=$(sed -n '/^## Map model ids to families/,/^## /p' "$provenance")
+  families=$(sed -n '/^## Candidates and families/,/^## /p' "$provenance")
   assumptions=$(sed -n '/^## Environment assumptions/,/^## /p' "$provenance")
   echo "$record" | grep -qF '~/.claude/projects/<cwd-slug>/<session-id>/subagents/agent-<agentId>.jsonl' \
     || t55_err="$t55_err subagent-record-path-missing"
@@ -1252,24 +1252,6 @@ if [ -f "$provenance" ]; then
     || t55_err="$t55_err metadata-alias-not-distinguished"
   echo "$record" | grep -qiE 'unreadable record.*unknown provenance' \
     || t55_err="$t55_err unreadable-record-not-unknown"
-  for family in sonnet opus haiku; do
-    echo "$families" | grep -qF "claude-${family}-*" \
-      || t55_err="$t55_err ${family}-id-family-mapping-missing"
-  done
-  echo "$families" | grep -qiE 'non-Claude id.*provider.*family' \
-    || t55_err="$t55_err non-claude-family-mapping-missing"
-  echo "$families" | grep -qiE 'non-Claude id.*prefix.*`gpt-\*`.*GPT' \
-    || t55_err="$t55_err non-claude-vendor-prefix-rule-missing"
-  echo "$families" | grep -qiE 'every id.*one vendor line.*one family' \
-    || t55_err="$t55_err vendor-line-family-boundary-missing"
-  echo "$families" | grep -qiE 'unknown only when.*vendor cannot be (told|identified)' \
-    || t55_err="$t55_err unknown-vendor-boundary-missing"
-  echo "$families" | grep -qF 'Opus and GPT are the families in use; Sonnet and Haiku stay mapped so an older record still classifies.' \
-    || t55_err="$t55_err families-in-use-missing"
-  echo "$families" | grep -qF 'All four are separate families; any two are cross-family.' \
-    || t55_err="$t55_err four-families-missing"
-  echo "$families" | grep -qiE 'unmapped.*never qualifies for the review pair' \
-    || t55_err="$t55_err unmapped-family-qualifies"
   echo "$record" | grep -qiE 'harness without this record.*own per-dispatch record.*unknown' \
     || t55_err="$t55_err other-harness-record-missing"
   # The pair is the agent's choice; no harness picker section remains (#57).
@@ -1291,7 +1273,7 @@ else
 fi
 # Pin the caller's choice, not a fixed author family. Each call site must use
 # the canonical default so a GPT session is not silently moved to Opus.
-echo "$selector" | grep -qiE 'authoring dispatches.*explicit.*`model`.*default.*pair member in the session.s own family.*otherwise the first pair member.*unless the user chose another' \
+echo "$selector" | grep -qiE 'authoring dispatches.*explicit.*`model`.*default.*first candidate in the session.s own family.*otherwise the first candidate.*unless the user chose another' \
   || t55_err="$t55_err session-authoring-alias-default-missing"
 complex_flow=$(sed -n '/^## Flow/,/^## /p' skills/fc-build-or-fix/reference/complex-track.md)
 architect_dispatch=$(echo "$complex_flow" | grep -E '^5\. ')
@@ -1313,9 +1295,9 @@ for authoring_site in architect developer synthesis; do
     && t55_err="$t55_err $authoring_site:hardcoded-authoring-alias"
 done
 complex_example=$(sed -n '/^## Worked example/,/^## /p' skills/fc-build-or-fix/reference/complex-track.md)
-echo "$complex_example" | grep -qE '^> .*fc-architect.*requested with `model: opus`' \
+echo "$complex_example" | grep -qE '^> .*fc-architect.*requested as the session family.s first candidate' \
   || t55_err="$t55_err example-architect-changes-session-family"
-echo "$complex_example" | grep -qE '^> .*Developers requested with `model: opus`' \
+echo "$complex_example" | grep -qE '^> .*Developers requested as the session family.s first candidate' \
   || t55_err="$t55_err example-developers-change-session-family"
 # Delegation can hide contributors from the dispatched agent's own record.
 # Keep these literal contract sentences scoped to their operative sections.
@@ -1335,21 +1317,21 @@ t55_boundary_rules=(
   'Gate reviews, validators and refuters, and their children, stay in reviewer sets when they only report findings, even if their calls sit in the main-session record; using their findings in a later fix does not make them authors.'
   'A call that changes the artifact is an authoring contributor, whoever made it; if it also reviewed, keep it in both sets.'
   'Read each relevant authoring or review child record recursively, including forked `Skill` runs.'
-  'A child record that cannot be found or read makes provenance unknown and the gate unsatisfied.'
+  'A child record that cannot be found or read makes provenance unknown: for an author, the gate is unsatisfied; for a reviewer, that review fails its checks and the selector'"'"'s failover applies.'
   'A `Skill` call without a fork stays in the same record.'
   'Authoring children join the author family set at every depth, according to their task rather than the parent record.'
   'Children doing review join the set for that reviewer at every depth, not the author set unless they changed the artifact.'
   'Every model in a reviewer set must be known and outside the author family set.'
   'Match `.toolUseId` in child `agent-<agentId>.meta.json` to the spawning `Agent` tool_use `.id` in the parent record, then read the matching `agent-<agentId>.jsonl`.'
   'This child-record link has been observed for depth-1 `Agent` calls only; `Workflow` children and depth 2 or greater have not been observed.'
-  'If this link cannot locate a contributor record, provenance is unknown and the gate unsatisfied.'
+  'If this link cannot locate a contributor record, provenance is unknown, with the same author and reviewer outcomes.'
 )
 t55_delegation_contract() { # build-or-fix, second-opinion, provenance text
   local dispatch refute record families section i errors=""
   dispatch=$(printf '%s\n' "$1" | sed -n '/^## Dispatch rules/,/^## /p')
   refute=$(printf '%s\n' "$2" | sed -n '/^## 3 — Refute/,/^## /p' | grep '^> ')
   record=$(printf '%s\n' "$3" | sed -n '/^## Read the record/,/^## /p')
-  families=$(printf '%s\n' "$3" | sed -n '/^## Map model ids to families/,/^## /p')
+  families=$(printf '%s\n' "$3" | sed -n '/^## Candidates and families/,/^## /p')
   for ((i=0; i<${#t55_boundary_rules[@]}; i++)); do
     case "${t55_boundary_sections[$i]}" in
       dispatch) section="$dispatch" ;;
@@ -1486,7 +1468,7 @@ t57_lens_rules=(
   'One lens per agent; each returns every finding that has a failure scenario, most severe first.'
   'Notes the main session writes itself are labeled same-session and never count as the independent review.'
   'Every lens dispatch carries an explicit `model` override chosen by the canonical selector in `/fc-build-or-fix` when the artifact has a known model author.'
-  'For a human or unknown author, request the first review-pair member and label the review advisory with independence unverified.'
+  'For a human or unknown author, request the first candidate and label the review advisory with independence unverified.'
   'Read the recorded model of each lens as [gate-provenance.md](../fc-build-or-fix/reference/gate-provenance.md) describes and exclude any result with missing or unknown provenance or a model in the author family.'
   'Zero usable lenses makes the review unavailable, never PASS or an inline review.'
 )
@@ -1633,8 +1615,9 @@ t70_rules=(
   'cost-recorded-models|bof|^## Cost telemetry$|^## |Name the models those records show, not the requested aliases.'
   'complex-cost-pointer|complex|^## Flow$|^## |Append the `Cost:` line defined in `/fc-build-or-fix` to the PR description.'
   'research-cost-line|research|^## Output$|^## |Cost: <N> dispatches, ~<T> dispatch tokens, ~<M> min wall-clock, models: <recorded models>'
-  'complex-example-family-note|complex|^## Worked example$|^## |In Claude Code the same rules request `model: opus` for authoring and `model: sonnet` for review; a relay may route `sonnet` to GPT-6 Astra, and the records decide the families.'
-  'complex-example-cost|complex|^## Worked example$|^## |`Cost: 17 dispatches, ~30M dispatch tokens, ~3h wall-clock, models: Opus + GPT (recorded)`'
+  'complex-example-family-note|complex|^## Worked example$|^## |Families A and B stand for whatever the candidate list holds; the records decide the families.'
+  'complex-example-failover|complex|^## Worked example$|^## |hits a rate limit, so the next candidate outside family A reviews it and the substitution is recorded'
+  'complex-example-cost|complex|^## Worked example$|^## |`Cost: 18 dispatches, ~30M dispatch tokens, ~3h wall-clock, models: <family A> + <family B> (recorded)`'
   'meta-cap-every-skill|meta|^## Numeric caps$|^## |not a named list, so a new skill cannot add orchestration text outside the cap.'
   'grill-user-owned-scope|grill|^# fc-grill-me$|^## |Interview the user about each user-owned decision this work depends on until you reach a shared understanding.'
   'lead-approve-quickly|lead|^## Rules$|^## |- If the work is genuinely good, approve quickly.'
@@ -4056,6 +4039,185 @@ if [ -z "$t83_err" ]; then
 fi
 [ -z "$t83_err" ] && ok "T83 Impeccable checks: extreme content, specificity, refused defaults, non-blocking floor, credits" \
                    || bad "T83 Impeccable checks contract" "missing:$t83_err"
+
+# ---------------------------------------------------------------- T84
+# v6.6.0 preview and vote (#85): for a user-visible interface, fc-designer's
+# brief comes with a throwaway rendered preview that the user confirms with the
+# spec; under autonomy that confirmation is not waived but replaced by a blind
+# vote of every requestable candidate, grouped by recorded model, so all models
+# approve. A UI look-or-behavior change is never Just Do It. Critique adds
+# industry checks. Section-scoped like T81; each clause has its own mutation.
+t84_doc_designer=agents/fc-designer.md
+t84_doc_bof=skills/fc-build-or-fix/SKILL.md
+t84_doc_complex=skills/fc-build-or-fix/reference/complex-track.md
+t84_docs=(designer bof complex)
+# label|doc|section start|section end|clause
+t84_rules=(
+  'preview-file|designer|^## Brief mode$|^## |**Preview:** one self-contained HTML file in a temp directory outside the repo'
+  'preview-non-web|designer|^## Brief mode$|^## |for a non-web interface, the file holds screenshots from its own runtime.'
+  'preview-widths|designer|^## Brief mode$|^## |the 2–3 options side by side at 1440, 768, and 375 px and at 200% text, with real extreme content and the key states'
+  'preview-header|designer|^## Brief mode$|^## |headed by the goal, the one decision asked, and what is out of scope'
+  'preview-self-check|designer|^## Brief mode$|^## |capture screenshots and check them against the brief and the user'"'"'s own words before returning'
+  'preview-throwaway|designer|^## Brief mode$|^## |It is throwaway: never copy its code into production.'
+  'brief-generic-tells|designer|^## Brief mode$|^## |cream with a terracotta accent, near-black with one acid accent, and the SaaS card kit'
+  'critique-between-widths|designer|^## Critique mode$|^## |also between those widths and at 200% text'
+  'critique-drag|designer|^## Critique mode$|^## |a single-pointer alternative to every drag (WCAG 2.5.7)'
+  'critique-auth|designer|^## Critique mode$|^## |no cognitive test to sign in (WCAG 3.3.8)'
+  'critique-color-alone|designer|^## Critique mode$|^## |never color alone to carry meaning'
+  'vote-mode|designer|^## Critique mode$|^## |In a preview vote, judge the preview'"'"'s screenshots and file against the brief and the named option'
+  'vote-approves|designer|^## Critique mode$|^## |a vote approves when it has no CRITICAL and no unmet brief item'
+  'vote-worked|designer|^## Critique mode$|^## |Worked vote: aliases A, B, C, and D are requested; A records model 1, B and C both record model 2, and D'"'"'s provider says it serves no such model → two voters, models 1 and 2, and model 2 must approve in both its records; D is reported. Had D recorded a third model, it would be a third voter.'
+  'vote-worked-missing|designer|^## Critique mode$|^## |If model 1 rejects and its request on the revision hits a rate limit, model 1 is a required voter missing from the final round → `GATE UNSATISFIED`.'
+  'gate-preview-confirm|bof|^2\. \*\*User approves the spec|^3\. |for a user-visible interface, the user also confirms one option of the `fc-designer` preview'
+  'gate-vote-stands-in|bof|^## Hard gates$|^## |this vote stands in for the user'"'"'s approval, not for the cross-family audit, so the author'"'"'s own family may vote while every other record check still applies'
+  'gate-vote-parallel|bof|^## Hard gates$|^## |the author'"'"'s own model included, all in parallel.'
+  'gate-vote-advisory|bof|^## Hard gates$|^## |A vote approves when it has no CRITICAL and no unmet brief item; IMPORTANT findings go to the revision as advice.'
+  'gate-vote-keeps|bof|^## Hard gates$|^## |Every stop keeps the preview and its findings for the user.'
+  'dispatch-vote-parallel|bof|^## Dispatch rules$|^## |and preview voters run in parallel (hard gate 2).'
+  'complex-reviewer-failover|complex|^## Flow$|^1\. |Missing author evidence leaves the gate unsatisfied; a reviewer with missing evidence or a family collision fails over to the next candidate, and the gate is unsatisfied when none is left.'
+  'complex-preview-branch|complex|^4\. \*\*User approves the spec|^5\. |the user'"'"'s confirmed preview option is needed too, or under autonomy the recorded preview vote (hard gate 2).'
+  'gate-preview-autonomy|bof|^## Hard gates$|^## |Under autonomy the preview is not waived;'
+  'gate-preview-not-waived|bof|^## Hard gates$|^## |name the one option to build, then dispatch a blind `feature-crew:fc-designer` critique of that preview revision to every candidate the harness can request'
+  'gate-vote-grouped|bof|^## Hard gates$|^## |Group the vote by recorded model, not alias. The required voters are the author'"'"'s model, every candidate whose id is known, and every model any round has recorded; pass only when the final round holds a verified approval from each, in every record it produced, and at least two families voted.'
+  'gate-vote-no-model|bof|^## Hard gates$|^## |Exclude a request only when its provider says it serves no such model, and report it; a timeout, rate limit, or substitution is not that evidence.'
+  'gate-vote-stops|bof|^## Hard gates$|^## |A required voter missing from the final round, a missing or mixed record, any other failed request, or a safety refusal stops the UI step with `GATE UNSATISFIED`; no failover inside the vote.'
+  'gate-vote-revision|bof|^## Hard gates$|^## |A rejection gets one revision carrying all findings and a fresh blind vote by the same candidates; a second rejection stops the UI step with `GATE UNSATISFIED`.'
+  'jdi-ui-floor|bof|^## Step 1|^## |A change to how a user-visible interface looks or behaves is never Just Do It; only a mechanical copy fix (spelling, grammar, punctuation) that keeps the meaning of the action and its consequences stays eligible.'
+)
+t84_contract() { # root holding the t84_doc_* paths
+  local entry label doc from to text path section errors=""
+  for entry in "${t84_rules[@]}"; do
+    IFS='|' read -r label doc from to text <<< "$entry"
+    path="t84_doc_$doc"
+    section=$(sed -n "/$from/,/$to/{/$to/!p;}" "$1/${!path}" 2>/dev/null)
+    [[ "$section" == *"$text"* ]] || errors="$errors $label"
+  done
+  printf '%s\n' "$errors"
+}
+t84_err=$(t84_contract .)
+if [ -z "$t84_err" ]; then
+  t84_mut=$(mktemp -d)
+  CLEANUP_PATHS+=("$t84_mut")
+  for t84_doc in "${t84_docs[@]}"; do
+    t84_path="t84_doc_$t84_doc"
+    mkdir -p "$t84_mut/$(dirname "${!t84_path}")" && cp "${!t84_path}" "$t84_mut/${!t84_path}"
+  done
+  for t84_entry in "${t84_rules[@]}"; do
+    IFS='|' read -r t84_label t84_doc t84_from t84_to t84_text <<< "$t84_entry"
+    t84_path="t84_doc_$t84_doc"
+    t84_orig=$(cat "${!t84_path}")
+    printf '%s\n' "${t84_orig/"$t84_text"/}" > "$t84_mut/${!t84_path}"
+    t84_mut_out=$(t84_contract "$t84_mut")
+    cp "${!t84_path}" "$t84_mut/${!t84_path}"
+    if [ "$t84_mut_out" = " $t84_label" ]; then
+      ok "T84 removal mutation: $t84_label rejected by its own check"
+    else
+      bad "T84 removal mutation: $t84_label" "got '${t84_mut_out:-<empty>}', want ' $t84_label'"
+    fi
+  done
+fi
+[ -z "$t84_err" ] && ok "T84 preview, all-model vote, UI floor, and design checks pinned" \
+                   || bad "T84 preview and vote contract" "missing:$t84_err"
+
+# ---------------------------------------------------------------- T85
+# No framework file names a model or model family (#83): candidates come from
+# the session's local lists and APIs, so a named model is a hardcoded pick that
+# goes stale. Tests and the wiki may name models as fixtures or examples.
+# Best-effort alarm, not proof: no regex lists every model name, so a prose
+# pick with an unlisted name can still pass (follow-up #86). The
+# canonical rule and the cross-family review are the real guard.
+t85_names='\b(opus|sonnet|haiku|fable|gpt|gemini|grok|astra|llama|mistral|mixtral|qwen|deepseek|gemma|cohere|phi|nova|jamba|titan|palm|bard|o[0-9])\b|\b(claude|command)-[a-z0-9.-]*[0-9][a-z0-9.-]*|\bcommand-r\b'
+# Structure, not just names: no framework file assigns a model at all, so any
+# `model:` or `"model":` value is a hardcoded pick whatever its name.
+t85_assign='("?model"?[[:space:]]*[:=][[:space:]]*[`"'"'"']?[A-Za-z0-9])'
+t85_guard() { # root holding the framework files
+  (cd "$1" && framework_files | xargs grep -nE -i "$t85_names|$t85_assign" 2>/dev/null) || true
+}
+t85_hits=$(t85_guard .)
+[ -z "$t85_hits" ] && ok "T85 no framework file names or assigns a model" || bad "T85 framework files name or assign a model" "$(printf '%s\n' "$t85_hits" | cut -c1-120 | head -5 | tr '\n' ';')"
+t85_mut=$(mktemp -d)
+CLEANUP_PATHS+=("$t85_mut")
+framework_files | while read -r t85_f; do mkdir -p "$t85_mut/$(dirname "$t85_f")"; cp "$t85_f" "$t85_mut/$t85_f"; done
+cp -R tests "$t85_mut/" 2>/dev/null
+for t85_inject in 'model: sonnet' 'model: gemma-3-27b-it' 'model: command-r-plus' '"model": "x-1"' 'request `gpt-7` here' 'Always request `gemma-3-27b-it` for this gate' 'Use command-r-plus as the first reviewer' 'Prefer claude-fable-5 for review'; do
+  printf '%s\n' "$t85_inject" >> "$t85_mut/agents/fc-designer.md"
+  if [ -n "$(t85_guard "$t85_mut")" ]; then
+    ok "T85 injection mutation: '$t85_inject' caught"
+  else
+    bad "T85 injection mutation" "'$t85_inject' not caught"
+  fi
+  cp agents/fc-designer.md "$t85_mut/agents/fc-designer.md"
+done
+
+# ---------------------------------------------------------------- T86
+# Candidate list, family rule, selector picks, and failover triggers (#83, #84):
+# each clause pinned in its own section, each with a removal mutation that
+# must produce exactly its own diagnostic.
+t86_doc_prov=skills/fc-build-or-fix/reference/gate-provenance.md
+t86_doc_bof=skills/fc-build-or-fix/SKILL.md
+t86_docs=(prov bof)
+t86_rules=(
+  'cand-local-only|prov|^## Candidates and families$|^## |Build the candidate list only from local model lists and APIs.'
+  'cand-agent-aliases|prov|^## Candidates and families$|^## |Claude Code: each alias the Agent `model` parameter accepts'
+  'cand-alias-env|prov|^## Candidates and families$|^## |resolved through `ANTHROPIC_DEFAULT_<ALIAS>_MODEL`.'
+  'cand-provisional|prov|^## Candidates and families$|^## |An alias with no override is still a candidate, requested by alias; its family is provisional, so it ranks after every candidate of known family, its first dispatch is a real review whose record is checked before the verdict counts, and that record fixes its family for this session.'
+  'cand-copilot-task|prov|^## Candidates and families$|^## |Copilot CLI: the models its `task` tool accepts'
+  'cand-copilot-providers|prov|^## Candidates and families$|^## |`~/.copilot/providers.json` `.models[].id`'
+  'cand-base-url|prov|^## Candidates and families$|^## |When a base URL is configured, keep only ids its `GET /v1/models` serves; an unresolved alias has no id and stays, provisional.'
+  'cand-compare|prov|^## Candidates and families$|^## |Compare ids case-folded, with `.` and `-` between digits treated as equal'
+  'cand-dedup|prov|^## Candidates and families$|^## |aliases that resolve to one id count once.'
+  'cand-unrequestable|prov|^## Candidates and families$|^## |An API-listed id that no harness entry can request is reported, not a candidate.'
+  'cand-rank|prov|^## Candidates and families$|^## |Rank by the user'"'"'s declared order, else your judgment by tier and version, recorded with its reason.'
+  'fam-rule|prov|^## Candidates and families$|^## |A family is a model line, derived by rule, never a table: strip any routing prefix (`vendor/`, `region.vendor.`) and any `[...]` or `@...` suffix; the family is the leading name words before the first word that starts with a digit.'
+  'fam-suffix|prov|^## Candidates and families$|^## |Version or context suffixes do not create a new family.'
+  'fam-overlap|prov|^## Candidates and families$|^## |Two families are the same when equal or when one is a word prefix of the other, so a bare vendor id collides with every line of that vendor and fails closed.'
+  'fam-unmapped|prov|^## Candidates and families$|^## |An id with no name word is unmapped and never qualifies.'
+  'fam-not-alias|prov|^## Candidates and families$|^## |Never infer a family from the requested alias or a list entry; the record decides.'
+  'sel-order|bof|^## Cross-family audit|^## Dispatch|in the user'"'"'s declared order, else most capable first'
+  'sel-provisional|bof|^## Cross-family audit|^## Dispatch|a candidate whose family is still provisional counts as outside until its record shows otherwise'
+  'sel-reviewer|bof|^## Cross-family audit|^## Dispatch|dispatch with an explicit `model` override for the first candidate outside the known author family set.'
+  'sel-author-default|bof|^## Cross-family audit|^## Dispatch|by default, use the first candidate in the session'"'"'s own family, otherwise the first candidate, unless the user chose another.'
+  'fo-unavailable|bof|^## Cross-family audit|^## Dispatch|If the selected model is unavailable, '
+  'fo-errors|bof|^## Cross-family audit|^## Dispatch| errors, hits'
+  'fo-limit|bof|^## Cross-family audit|^## Dispatch|a usage or rate limit,'
+  'fo-record|bof|^## Cross-family audit|^## Dispatch| its record fails the checks below, its verdict is not counted'
+  'fo-record-check|bof|^## Cross-family audit|^## Dispatch|→ that review fails its checks and the failover above applies.'
+  'fo-exhausted|bof|^## Cross-family audit|^## Dispatch|If dispatch failure or an unavailable model leaves no candidate outside the author family set, record `GATE UNSATISFIED`; never fall back to the author'"'"'s family.'
+)
+t86_contract() { # root holding the t86_doc_* paths
+  local entry label doc from to text path section errors=""
+  for entry in "${t86_rules[@]}"; do
+    IFS='|' read -r label doc from to text <<< "$entry"
+    path="t86_doc_$doc"
+    section=$(sed -n "/$from/,/$to/{/$to/!p;}" "$1/${!path}" 2>/dev/null)
+    [[ "$section" == *"$text"* ]] || errors="$errors $label"
+  done
+  printf '%s\n' "$errors"
+}
+t86_err=$(t86_contract .)
+if [ -z "$t86_err" ]; then
+  t86_mut=$(mktemp -d)
+  CLEANUP_PATHS+=("$t86_mut")
+  for t86_doc in "${t86_docs[@]}"; do
+    t86_path="t86_doc_$t86_doc"
+    mkdir -p "$t86_mut/$(dirname "${!t86_path}")" && cp "${!t86_path}" "$t86_mut/${!t86_path}"
+  done
+  for t86_entry in "${t86_rules[@]}"; do
+    IFS='|' read -r t86_label t86_doc t86_from t86_to t86_text <<< "$t86_entry"
+    t86_path="t86_doc_$t86_doc"
+    t86_orig=$(cat "${!t86_path}")
+    printf '%s\n' "${t86_orig/"$t86_text"/}" > "$t86_mut/${!t86_path}"
+    t86_mut_out=$(t86_contract "$t86_mut")
+    cp "${!t86_path}" "$t86_mut/${!t86_path}"
+    if [ "$t86_mut_out" = " $t86_label" ]; then
+      ok "T86 removal mutation: $t86_label rejected by its own check"
+    else
+      bad "T86 removal mutation: $t86_label" "got '${t86_mut_out:-<empty>}', want ' $t86_label'"
+    fi
+  done
+fi
+[ -z "$t86_err" ] && ok "T86 candidate list, family rule, selector picks, and failover triggers pinned" \
+                   || bad "T86 candidate and failover contract" "missing:$t86_err"
 
 echo
 if [ "$SKIP" -gt 0 ]; then

@@ -111,12 +111,12 @@ sequenceDiagram
     Dev-->>PM: approve, or waive
     PM->>PM: TDD, full suite, runtime proof when user-visible
     PM->>Rec: read recorded author model
-    Note over PM,Rec: pair = two most capable models from different families<br/>reviewer = first pair member outside the author family<br/>unknown provenance stops the gate
+    Note over PM,Rec: candidates = ranked from local model lists and APIs<br/>reviewer = first candidate outside the author family<br/>failover on unavailable or limit; refusal stops; unknown provenance stops
     PM->>QA: spec and commit range, one-clue mode, explicit model
     QA-->>PM: one verdict, every blocking finding listed
     PM->>Rec: read the reviewer record
     alt the record fails the gate rule in SKILL.md
-        PM->>PM: record GATE UNSATISFIED and stop
+        PM->>QA: next candidate outside the author family, or GATE UNSATISFIED when none is left
     else cross-family reviewer verified
         PM->>PM: fix CRITICAL, fix or follow up IMPORTANT, max three cycles
     end
@@ -143,7 +143,7 @@ sequenceDiagram
 - **4–5 Track.** Standard fits one coherent feature. Just Do It is ruled out when the change touches the escalation list: runtime behavior, config, auth, secrets, persistence, public API, or deploy behavior.
 - **6–14 Spec.** Think first: the PM surveys industry practice through `fc-research` per [industry-survey.md][survey], where every claim cites a URL, publisher, and date and a better approach that needs a stated requirement relaxed becomes a trade-off row the user decides; then `fc-brainstorm` returns three approaches and a recommendation, and `fc-grill-me` settles the direction and open decisions in at least one round. The bullet spec lists purpose, files, a component map, 3–8 behaviors, the must-pass suite command, and non-goals. The panel is the design's second opinion; only after an explicit skip does a blind second designer run instead. A spec that touches the escalation list is audited by a reviewer from another family before the user approves it.
 - **15 Build.** Failing test, observed failure, minimal code, observed pass, refactor; then the full suite with pasted output, and runtime proof for user-visible changes.
-- **16–21 Gate.** The author's family comes from the model the transcript recorded, not the requested alias. `fc-qa-code` reviews spec compliance and code in one-clue mode. Whether the reviewer's record satisfies the gate is decided only by the canonical rule in [SKILL.md][bof] (*Cross-family audit at hard gates*); there is no fallback. CRITICAL is fixed; IMPORTANT is fixed or followed up; at most three fix cycles.
+- **16–21 Gate.** The author's family comes from the model the transcript recorded, not the requested alias. `fc-qa-code` reviews spec compliance and code in one-clue mode. Whether the reviewer's record satisfies the gate is decided only by the canonical rule in [SKILL.md][bof] (*Cross-family audit at hard gates*); if the reviewer is unavailable, errors, hits a limit, or its record fails, the next candidate outside the author family takes over; a verified verdict stands, and a provider safety refusal stops the step and is never rerouted. CRITICAL is fixed; IMPORTANT is fixed or followed up; at most three fix cycles.
 - **22–28 Ship.** `fc-ship` asks for every missing approval in one question, pushes, and runs one background `gh pr checks --watch`. A failure goes to `fc-debug` and is fixed under the build gates. Before merging it re-checks the head and confirms it contains the base; it merges with `--match-head-commit`, then confirms MERGED and that the merged tree equals the head. Once the goal is achieved, `fc-clean` removes what the task's receipts cover and asks once about the rest.
 
 | Participant | Job in this flow | Key files |
@@ -154,7 +154,7 @@ sequenceDiagram
 | Spec auditor | Reviews a spec that touches the escalation list | [SKILL.md][bof]: *Standard*, step 3 |
 | Session records | The only accepted proof of which model answered | [gate-provenance.md][prov] |
 | fc-qa-code | Standard's combined spec and code review, one verdict | [fc-qa-code.md][qacode] |
-| fc-designer | Only when a user-visible interface changes: a brief folded into the spec, then a critique of the running UI before QA | [fc-designer.md][designer] |
+| fc-designer | Only when a user-visible interface changes: a brief and a throwaway rendered preview the user confirms with the spec (under autonomy, every requestable model must approve it), then a critique of the running UI before QA | [fc-designer.md][designer] |
 | GitHub PR and CI | The target project's PR and checks, driven with `gh` | [fc-ship][ship] |
 
 **Other tracks**
