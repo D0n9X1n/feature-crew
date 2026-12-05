@@ -116,7 +116,7 @@ sequenceDiagram
     QA-->>PM: one verdict, every blocking finding listed
     PM->>Rec: read the reviewer record
     alt the record fails the gate rule in SKILL.md
-        PM->>PM: record GATE UNSATISFIED and stop
+        PM->>QA: next candidate outside the author family, or GATE UNSATISFIED when none is left
     else cross-family reviewer verified
         PM->>PM: fix CRITICAL, fix or follow up IMPORTANT, max three cycles
     end

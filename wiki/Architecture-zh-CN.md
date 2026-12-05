@@ -116,7 +116,7 @@ sequenceDiagram
     QA-->>PM: 一个结论，列出全部阻断性问题
     PM->>Rec: 读取审查者记录
     alt 记录不满足 SKILL.md 中的关卡规则
-        PM->>PM: 记录 GATE UNSATISFIED 并停止
+        PM->>QA: 换下一个不属于作者家族的候选；没有剩余候选时记录 GATE UNSATISFIED
     else 已验证跨家族审查者
         PM->>PM: 修复 CRITICAL，修复或跟进 IMPORTANT，最多三轮
     end

@@ -36,7 +36,7 @@ The dispatch must have completed; this must print its call id:
 jq -r --arg call "$call" 'select(.type=="subagent.completed" and .data.toolCallId==$call) | .data.toolCallId' "$events"
 ```
 
-A missing or unreadable file, no `subagent.completed` event for the dispatch, or an `UNKNOWN` model leaves provenance unknown: GATE UNSATISFIED. For cost telemetry, use `subagent.completed` `totalTokens`.
+A missing or unreadable file, no `subagent.completed` event for the dispatch, or an `UNKNOWN` model leaves provenance unknown: the review fails its checks, so the selector's failover applies, and GATE UNSATISFIED when no candidate is left. For cost telemetry, use `subagent.completed` `totalTokens`.
 
 ## Candidates and families
 
