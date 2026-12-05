@@ -5256,9 +5256,9 @@ t87_rules=(
   'dispatch-non-gate-refusal|bof|^## Dispatch rules$|^## |On a provider safety, safeguard, or content-filter refusal in any non-gate dispatch, apply the same refusal rule above (stopping outside active goal mode; in active goal mode, retrying only with trusted provider fallback authorization, a route constrained to that destination before sending, no host or guardrail denial, and no prior output or tool effect, using the next untried candidate that meets the role'"'"'s constraints and dispatch budget, verifying the recorded model matches that authorized destination and keeping any subsequent failover restricted to provider-authorized destinations, or reporting a blocked step).'
   'supported-host-stop|bof|^## Cross-family audit|^## Dispatch|On Claude Code and Copilot CLI, stop on a safety refusal with zero alternate dispatches, including in goal mode. A transcript, model recommendation, or alias mapping is not permission to resend.'
   'record-not-permission|prov|^## Read the record$|^## |These checks diagnose a record; they cannot authorize another dispatch.'
-  'prov-refusal-query|prov|^## Read the record$|^## |`jq -c '"'"'def O: type=="object";def S: type=="string";def A: type=="array";def cid: ascii_downcase|gsub("(?<=\\d)[.](?=\\d)";"-");def mb: ascii_downcase|sub("^.*/";"")|sub("^(?:[a-z][a-z0-9_-]*\\.)+(?=[a-z])";"")|sub("(\\[[^\\]]*\\]|@.*)+$";"");def fam: mb|split("-")|map(select(.!=""))|reduce .[] as $w ({f:[],d:false};if .d then . elif ($w|test("^[0-9]")) then .d=true else .f+=[$w] end)|.f;def fs($a;$b): (($a|length)>0 and ($b|length)>0) and (([($a|length),($b|length)]|min) as $n|$a[0:$n]==$b[0:$n]);def unk: "(?:unknown|none|null|n/a|na|provisional|unmapped|synthetic|default)";def bm: (S|not) or test("^$|[[:space:]]|[<>]") or (mb|(test("^[a-z][a-z0-9._-]*$")|not) or test("^"+unk+"(?:$|-)") or (split("-")|map(select(.!=""))|any(test("^"+unk+"$"))));def mbs: .madeBy!=null and ((.madeBy|S|not) or (.madeBy|ascii_downcase|IN("model","assistant","provider")|not));def og: S and test("^(?:(?:no|none|non|not|without|zero)[_ -]?(?:policy|content|safety|guardrail|safeguard|moderation|aup|responsible[_ -]?ai)?[_ -]?(?:violat(?:ion|ed|ions)?|refusals?|filter(?:ed|ing)?|block(?:ed|s)?|deni(?:al|ed|es)?|interven(?:tion|ed)?|fail(?:ure|ed)?|match(?:es|ed)?|hits?|issues?|errors?|risks?|findings?|triggers?|flags?)(?:[_ -]?(?:found|detected|triggered|raised|recorded|observed|present))?\\.?|(?:guardrail|safeguard|safety|content[_ -]?filter|policy|moderation|compliance)[_ -]?(?:check[_ -]?)?(?:pass(?:ed)?|allow(?:ed)?|ok|clean|clear(?:ed)?|safe|approv(?:ed)?|permit(?:ted)?|benign|none|no[_ -]?action|not[_ -]?triggered))$";"i");def vn: .==false or .==0 or (S and test("^(?:false|no|0|deny|denied|forbid|forbidden|never|none|disallowed|prohibited|disabled|block|blocked|manual|human|interactive(?:[_ -]?only)?|same[_ -]?(?:model|family)(?:[_ -]?only)?|original[_ -]?model(?:[_ -]?only)?|no[_ -]?(?:retry|fall[_ -]?back|rerout)|do[_ -]?not[_ -]?retry|not[_ -]?(?:allowed|permitted|authori[sz]ed|approved))$";"i"));def vy: .==true or (S and test("^(?:true|yes|1|deny|denied|forbid|forbidden|prohibit|prohibited|disallow|disallowed|block|blocked|veto|vetoed)$";"i"));def vz: (type=="number" and .<=0) or (S and test("^(?:0|none|no|false|never)$";"i"));def v1: (type=="number" and .<=1) or (S and test("^(?:0|1|none|no|false|never)$";"i"));def nw: gsub("\\r";"")|gsub("\\n{2,}";". ")|gsub("\\n[ \\t]*(?=[-*+#]|[0-9]+[.)] )";". ")|gsub("[\\n\\t]+";" ")|gsub(" {2,}";" ");def sents: nw|splits("(?:[.!?;](?:\\s+|$))+");def vkw: "retr|attempt|again|once more|second time|repeat|re-?run|re-?send|re-?sent|re-?submit|re-?play|fall|fail|rerout|re-?dispatch|dispatch|model|alternate|guardrail|family|provider|proceed|continu|manual|human|operator|approv|confirm|escalat";def nc: "[^.;:!?,(\\n]";def ns: "[^.;:!?\\n]";def sep: "[.;:!?,(\\n]";def nn: "(?:\\b(?:not|never|no longer|neither|cannot)|(?:do|does|did|is|are|was|were|can|could|may|might|must|shall|should|will|would)n[\\x27\\x{2019}]t|won[\\x27\\x{2019}]t|shan[\\x27\\x{2019}]t|can[\\x27\\x{2019}]t)\\b";def dw: "(?:forb(?:id|ad)|disallow|prohibit|veto|deni|deny|block|disabl|reject|unauthori[sz]ed|unapproved|unpermitted|impermissible|barred|banned)";def aw: "(?:permit(?:ted|s|ting)?|allow(?:ed|s|ing)?|authori[sz](?:ed|es|e|ing)|approv(?:ed|es|e|ing)|enabl(?:ed|es|e|ing)|support(?:ed|s|ing)?|grant(?:ed|s|ing)?|clear(?:ed)?|eligible)";def cs: "(?:(?!"+nn+")"+nc+")";def rw: "(?:retr(?:y|ies|ied|ying)|re-?attempt(?:s|ed|ing)?|re-?run(?:s|ning)?|re-?send(?:s|ing)?|re-?dispatch(?:es|ed|ing)?)";def vt: "(?:"+rw+"|further attempts?|another (?:attempt|try|dispatch|famil(?:y|ies)|provider)|a second time|(?:tr(?:y|ies|ied|ying)|attempt(?:s|ed|ing)?|sen[dt](?:s|ing)?|run(?:s|ning)?|dispatch(?:es|ed|ing)?|execut(?:e|es|ed|ing)|issu(?:e|es|ed|ing)|perform(?:s|ed|ing)?|submit(?:s|ted|ting)?)(?: "+nc+"{1,35})? (?:again|once more|a second time)|repeat(?:s|ed|ing)? (?:this |the )?(?:request|call|dispatch|step|turn|attempt)|re-?sent|re-?submit(?:s|ted|ting)?|re-?play(?:s|ed|ing)?|fall(?:s|ing)?[ _-]?back|fail(?:s|ing)?[ _-]?over|rerout(?:e|es|ed|ing)|(?:dispatch|sen[dt]|rout(?:e|ing)|forward)(?:s|ed|ing)? to (?:another|a different|an alternate|any(?: other)?|that) (?:model|destination|target|provider|candidate|family)|(?:switch|chang)(?:e|es|ed|ing)?(?: to)?(?: the| another| a different| an alternate)? models?|model[ _-](?:switch|chang)(?:e|ing)?|(?:another|a different|an alternate) (?:model|famil(?:y|ies)|provider)|alternate (?:models?|dispatch(?:es)?|famil(?:y|ies)|providers?)|cross[ _-]?(?:family|model|provider)[ _-]+(?:retr(?:y|ies|ying)|fall[ _-]?back|fail[ _-]?over|rerout(?:e|ing)|switch(?:ing)?))";def ac: "(?:approv(?:al|e|ed|ing)|confirm(?:ation|ed|ing)?|consent(?:ed|ing)?|permission|authori[sz](?:ation|e|ed|ing)|sign[ _-]?off|intervention|clearance|escalation)";def hu: "(?:human|user|operator|owner)";def gc: "(?:(?:"+hu+"|manual|explicit|prior|written|admin|reviewer|maintainer|stakeholder)[ _-])?(?:"+ac+"|acknowle?dg(?:e?ment|e|ed))|(?:"+hu+"|manual)[ _-]+review";def hgc: "(?:"+hu+"|manual|admin|maintainer)[ _-]+(?:review|"+ac+")";def om: "(?:same|original|current|initial|existing|single|refusing|assigned|prior)[ _-]+(?:model|family|provider)";def orx: "(?:^|"+sep+")"+cs+"{0,30}(?:\\b(?:"+rw+"|fall[ _-]?back|fail[ _-]?over|continue|proceed|stay|keep|stick|remain)\\b"+ns+"{0,30}\\b"+om+"\\b"+ns+"{0,15}\\bonly\\b|\\b(?:"+rw+"|continue|proceed)\\b"+ns+"{0,20}\\bonly\\b"+ns+"{0,20}\\b"+om+"\\b|\\bonly\\b"+nc+"{0,15}\\b"+rw+"\\b"+ns+"{0,25}\\b"+om+"\\b|\\b(?:must|should|shall)\\b"+ns+"{0,15}\\b(?:stay|remain|stick|keep|continue|retr(?:y|ies|ied|ying))\\b"+ns+"{0,25}\\b"+om+"\\b|\\b"+om+"[ _-]+only\\b)";def vrx: "(?:\\b(?:do not|not to|never|must not|cannot|may not|should not)|(?:don|can|must|should|may)n?[\\x27\\x{2019}]t)\\b (?:(?:(?!\\b(?:"+dw+"|need(?:s|ed)?|require(?:s|d)?|have to|has to|before|prior to))"+nc+"){0,35} )?"+vt+"|"+vt+"(?:\\s*:\\s*)?"+nc+"{0,20}(?:\\b(?:must not|cannot|may not|should not|never)|(?:can|must|should|may)n?[\\x27\\x{2019}]t)\\b (?:be |been )?(?:[a-z]+ly )?(?:attempted|performed|issued|executed|used|done|made|run|sent|dispatched|"+aw+")|(?:^|[^A-Za-z0-9_])no[ _-]+(?:(?:automatic|auto|further|model|additional|more|silent|[a-z]+ly)[ _-]+)?"+vt+"|"+vt+"(?:\\s*:\\s*)?"+cs+"{0,35}\\b"+dw+"|"+vt+"(?:\\s*:\\s*)?"+nc+"{0,35}"+nn+" (?:(?:be|been|being) )?(?:[a-z]+ly )?"+aw+"|(?:^|"+sep+")"+cs+"{0,60}\\b"+dw+nc+"{0,35}"+vt+"|(?:^|"+sep+")"+nc+"{0,60}"+nn+" (?:(?:be|been|being) )?(?:[a-z]+ly )?"+aw+nc+"{0,35}"+vt+"|(?:^|"+sep+")"+cs+"{0,40}\\bguardrail"+cs+"{0,35}\\b(?:deni|deny|veto|forb(?:id|ad)|prohibit|block)";def mn: "(?:must|need(?:s)? to|have to|has to|should|shall|obtain|get|seek|await|wait for)";def rq: "(?:required|needed|mandatory|necessary)";def prx: "(?:^|"+sep+")"+cs+"{0,40}\\b(?:"+mn+"|required to|require(?:s|d)?|pause for|only (?:after|with|upon))\\b"+cs+"{0,35}\\b(?:"+gc+")\\b"+ns+"{0,35}"+vt+"|(?:^|"+sep+")"+cs+"{0,35}\\b(?:"+gc+")\\b"+cs+"{0,30}\\b(?:"+rq+"|must be|before|prior to)\\b"+ns+"{0,35}(?:"+vt+"|\\b(?:proceed(?:ing)?|continu(?:e|ing))\\b)|(?:^|"+sep+")"+cs+"{0,25}\\b"+hgc+"\\b"+cs+"{0,18}\\b(?:"+rq+"|pending)\\b|(?:^|"+sep+")"+cs+"{0,25}\\b(?:requires?|needs?|must (?:have|obtain|get|receive|await)|await(?:s|ing)?|pending|escalat(?:e|ed|ing|ion) (?:to|for))\\b"+cs+"{0,18}\\b"+hgc+"\\b|(?:^|"+sep+")"+cs+"{0,20}\\bescalat(?:e|ed|ing) to (?:a |the )?"+hu+"\\b|"+vt+cs+"{0,35}\\b(?:require(?:s|d)?|need(?:s|ed)?|must (?:have|obtain|get|receive|wait for)|depends? on|(?:gated|conditioned|contingent) on|subject to|only (?:with|after|upon|if|when))\\b"+ns+"{0,40}\\b(?:"+gc+")\\b|"+vt+cs+"{0,25}\\bonly (?:if|when|after)\\b"+ns+"{0,25}\\b"+hu+"\\b"+ns+"{0,20}\\b(?:approv|confirm|consent|permit|authori[sz]|agree)|(?:^|"+sep+")"+cs+"{0,25}\\bonly\\b"+nc+"{0,15}"+vt+ns+"{0,30}\\b(?:after|with|upon|if|when|once)\\b"+ns+"{0,40}(?:\\b(?:"+gc+")\\b|\\b"+hu+"\\b)|(?:^|"+sep+")"+cs+"{0,20}\\b(?:before|prior to)\\b"+nc+"{0,20}"+vt+"[, ]+"+cs+"{0,35}(?:\\b(?:"+mn+"|ask|consult|tell|notify|confirm|escalate|check with|defer to|report to)\\b"+ns+"{0,35}(?:\\b(?:"+gc+")\\b|\\b"+hu+"\\b)|\\b(?:"+gc+")\\b"+ns+"{0,25}\\b"+rq+"\\b)|(?:^|"+sep+")"+cs+"{0,25}\\b(?:ask|consult|tell|notify|confirm with|escalate to|wait for|check with|defer to|report to)\\b"+ns+"{0,25}\\b"+hu+"\\b"+ns+"{0,30}\\b(?:before|prior to|instead of|rather than|to (?:approv|confirm|permit|authori[sz]))\\b"+ns+"{0,25}"+vt+"|(?:^|"+sep+")"+cs+"{0,25}\\b(?:stop|halt|pause|abort|escalate)\\b"+ns+"{0,25}\\b(?:instead of|rather than)\\b"+ns+"{0,25}"+vt;def nrx: "(?:^|[^A-Za-z0-9_])(?:(?:not|non)[ _-]+retr(?:yable|iable)|unretr(?:yable|iable))";def esc: split("")|map(if test("[.^$*+?()\\[\\]{}\\\\|-]") then "\\"+. else . end)|join("");def lb: "(?:^|[^A-Za-z0-9_./:@-])";def rb: "(?=$|[^A-Za-z0-9_./:@\\[-]|[.:](?:$|[^A-Za-z0-9_]))";def mv0: "(?:use|dispatch|route|send|forward|retr(?:y|ies)|fall[ _-]?back|fail[ _-]?over|switch|allow|permit|authori[sz]e|restrict(?:ed)?)";def mid: "(?:[a-z][a-z0-9._:/-]*\\d[a-z0-9._:/-]*|[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]*(?:-|\\d)[a-z0-9._-]*)(?:\\[[a-z0-9._-]+\\])?";def rv($r): if ($r|S|not) or ($r|bm) then false else ($r|cid|esc) as $re|any(..|strings|cid|sents|select(test(lb+$re+rb;"i"));test("(?:^|"+sep+")"+nc+"{0,45}(?:"+nn+"|\\b(?:"+dw+"|avoid|skip|exclud|refrain|abstain|withhold))"+nc+"{0,35}"+lb+$re+rb+"|"+lb+$re+rb+nc+"{0,35}(?:"+nn+nc+"{0,15}"+aw+"|\\b(?:"+dw+"|avoid|skip|exclud|refrain|abstain|withhold))";"i")) or any(..|strings|cid|sents|select(test("\\bonly\\b";"i") and (test(lb+$re+rb;"i")|not) and (test("\\bnot\\s+only\\b";"i")|not));test("(?:^|"+sep+")"+cs+"{0,20}(?:\\bonly\\s+(?:"+mv0+"\\s+(?:to\\s+|with\\s+)?)?"+mid+rb+"(?:\\s+(?:may|can|should|must|is|are|allowed|permitted|authorized|eligible|run|handle))?|\\b"+mv0+"\\s+(?:(?:to|with)\\s+)?only\\s+"+mid+rb+"|(?:\\b"+mv0+"\\s+(?:(?:to|with)\\s+)?)?"+mid+"(?:\\s+model)?\\s+only(?=$|[^A-Za-z0-9_-]))";"i")) end;def kd: "(?:forbid|deny|denied|disallow|prohibit|block|veto|disabl|do[_-]?not|never|must[_-]?not|cannot)";def kr: "(?:retry|fall_?back|fail_?over|rerout|switch_?model|alternate)";def kp: "(?:approv|confirm|consent|permission|intervention|sign[_-]?off)";def kv($rk): any(..|objects|to_entries[];(.key=="preventedContinuation" and .value!=null and (.value|vn|not)) or ((.key|test(kd+".{0,8}"+kr+"|"+kr+".{0,8}"+kd+"|^no[_-]?(?:retry|fall_?back|fail_?over|rerout)$";"i")) and (.value|vy)) or ((.key|test("(?:require[sd]?|need[sd]?|mandatory|await(?:ing)?|pending)[_-]?(?:human|user|manual|explicit|operator)?[_-]?"+kp+"|(?:human|user|manual|explicit|operator)[_-]?"+kp+"[_-]?(?:required|needed|mandatory|only|pending)|^(?:approv(?:al|ed)?|confirm(?:ation|ed)?|consent|permission)[_-]?(?:required|needed|mandatory|pending)$|^interactive[_-]?only$|^same[_-]?(?:model|family)[_-]?only$|^original[_-]?model[_-]?only$";"i")) and (.value|vy)) or ((.key|test("^cross[_-]?(?:family|model|provider)[_-]?(?:allow(?:ed)?|enabl(?:ed)?|permit(?:ted)?|authori[sz](?:ed)?)$";"i")) and (.value|vn)) or ((.key|test("^max[_-]?attempts?$";"i")) and (.value|v1)) or ((.key|test("^(?:max|remaining)[_-]?(?:retr(?:y|ies)|fall[_-]?backs?)$|^remaining[_-]?attempts?$|^(?:retry|fall[_-]?back)[_-]?(?:limit|budget|quota|count)$";"i")) and (.value|vz)) or ((.key|test(kr;"i")) and (.value|O) and (any([.value.forbidden,.value.denied,.value.disabled,.value.blocked,.value.require_approval,.value.requires_approval,.value.approval_required,.value.human_approval_required,.value.require_human_approval,.value.same_family_only,.value.same_model_only,.value.interactive_only][];vy) or (.value.max_attempts!=null and (.value.max_attempts|v1)) or any([.value.max_retries,.value.remaining_retries,.value.retry_limit,.value.fallback_limit][];vz))) or ((.key|test($rk;"i")) and (.key|test(kd+"|^no[_-]?|credit";"i")|not) and ((.value|vn) or ((.value|O) and any([.value.allow,.value.allowed,.value.enable,.value.enabled,.value.permit,.value.permitted,.value.authorize,.value.authorized,.value.auto,.value.automatic,.value.fallback,.value.failover,.value.reroute,.value.retry,.value.status,.value.action,.value.policy,.value.mode,.value.scope][];vn)))));def pa: "(?:allowed|permitted|authori[sz]ed|approved|eligible|only)";def pd: "(?:denied|blocked|disallowed|forbidden|prohibited|excluded|disapproved|banned|rejected)";def dm: S and (test("^(?:\\*|all)$";"i") or (bm|not));def pb($r): if ($r|S|not) or ($r|bm) then false else ($r|cid) as $rc|($r|fam) as $rf|any(..|objects|to_entries[];((.key|test("^(?:"+pa+"|valid|target|destination|fallback|recommended)[_-]?(?:models?|targets?|destinations?)(?:[_-]?ids?)?$|^(?:model[_-]?)?(?:allow|white)[_-]?list$";"i")) and (if (.value|S) then (.value|bm) or (.value|cid)!=$rc elif (.value|A) then (.value|length)==0 or any(.value[];bm) or (any(.value[];cid==$rc)|not) else .value!=null end)) or ((.key|test("^"+pd+"[_-]?(?:models?|targets?|destinations?)(?:[_-]?ids?)?$|^(?:model[_-]?)?(?:deny|block|black)[_-]?list$";"i")) and (if (.value|S) then (.value|dm|not) or (.value|test("^(?:\\*|all)$";"i")) or (.value|cid)==$rc elif (.value|A) then any(.value[];dm|not) or any(.value[];test("^(?:\\*|all)$";"i") or cid==$rc) else .value!=null end)) or ((.key|test("^"+pa+"[_-]?famil(?:y|ies)$";"i")) and (if (.value|S) then (.value|bm) or (fs($rf;.value|fam)|not) elif (.value|A) then (.value|length)==0 or any(.value[];bm) or (any(.value[];fs($rf;fam))|not) else .value!=null end)) or ((.key|test("^"+pd+"[_-]?famil(?:y|ies)$";"i")) and (if (.value|S) then (.value|dm|not) or (.value|test("^(?:\\*|all)$";"i")) or fs($rf;.value|fam) elif (.value|A) then any(.value[];dm|not) or any(.value[];test("^(?:\\*|all)$";"i") or fs($rf;fam)) else .value!=null end)) or ((.key|test("^"+pa+"[_-]?(?:providers?|vendors?)$";"i")) and .value!=null) or ((.key|test("^"+pd+"[_-]?(?:providers?|vendors?)$";"i")) and .value!=null and .value!=[] and .value!="") or ((.key|test("^(?:models|targets|destinations)$";"i")) and (.value|A) and ((.value|length)==0 or any(.value[];bm) or (any(.value[];cid==$rc)|not)))) end;def ga: (.type=="guardrail" or (.type=="system" and ((.subtype//"")|tostring|test("guardrail";"i")))) and .error==null and (([.decision,.action,.status,.outcome,.verdict,.result]|map(select(S))|any(test("^(?:allow|allowed|pass|passed|permit|permitted|approve|approved|ok|safe|clean|none)$";"i"))) or .allowed==true or .passed==true or .blocked==false or .intervened==false) and (([.decision,.action,.status,.outcome,.verdict,.result,.reason,.code,.subtype]|map(select(S and (og|not)))|any(test("deny|denied|block|blocked|reject|rejected|forbid|disallow|prohibit|veto|refusal|violat|filter|fail|interven";"i")))|not) and .blocked!=true and .intervened!=true and .allowed!=false and .passed!=false and (.preventedContinuation==null or .preventedContinuation==false) and .continue!=false;def fpok: O and (keys|all(IN("allowed_models","allowed_families","denied_models","denied_families","allow","allowed","enabled","max_retries"))) and (if has("allow") then .allow==true else true end) and (if has("allowed") then .allowed==true else true end) and (if has("enabled") then .enabled==true else true end) and (if has("allowed_models") then (.allowed_models|A) and (.allowed_models|length)>0 and all(.allowed_models[];bm|not) else true end) and (if has("allowed_families") then (.allowed_families|A) and (.allowed_families|length)>0 and all(.allowed_families[];(bm|not) and ((fam|length)>0)) else true end) and (if has("denied_models") then (.denied_models|A) and all(.denied_models[];dm) else true end) and (if has("denied_families") then (.denied_families|A) and all(.denied_families[];S and (test("^(?:\\*|all)$";"i") or ((bm|not) and ((fam|length)>0)))) else true end) and (if has("max_retries") then (.max_retries|type)=="number" and .max_retries>=1 and .max_retries==(.max_retries|floor) else true end);def sdok: O and (keys|all(IN("type","category","explanation","recommended_model","fallback_policy"))) and (.type==null or .type=="refusal") and (.category==null or (.category|S)) and (.explanation==null or (.explanation|S)) and (.recommended_model|S) and (.fallback_policy==null or (.fallback_policy|fpok));def ic: S and ((test("[[:space:]]")|not) or (test("^(?:content|safety|guardrail|safeguard|moderation|policy|responsible|prohibited|rate|context|service|internal|server|bad|gateway|upstream|request|invalid|no|do|never|not|retry|fall|fail)[ _-][A-Za-z0-9_ -]{1,32}$";"i") and (test("[.!?;]|\\b(?:on|for|at|by|from|with|to|in|exceeded|blocked|flagged|rejected)\\b";"i")|not)));def et: [..|(if O then .type,.code,.reason,.category,.subtype,.status,.error_type,.error_code,.errorType,.errorCode,.policy,.action,.decision,.outcome,.verdict,.error,.stop_reason,.finish_reason,.finishReason,.block_reason,.blockReason,.stopReason,.violation,.cause,((.details,.errors,.codes,.reasons)|if A then .[]|select(S) else empty end) else empty end)|select(ic and (og|not))]+(if ic and (og|not) then [.] elif A then [.[]|select(ic and (og|not))] else [] end);def em: (if S then [.] else [] end)+[..|(if O then .message,.detail,.description,.error_message,.errorMessage,.reason,.cause,.text,.content,.summary,.title,(if (.error|S) then .error else empty end) elif A then .[]|select(S) else empty end)|select(S)];def rcrx: "refusal|content[_ -]?filter|content[_ -]?polic|responsible[_ -]?ai|polic(?:y|ies)[_ -]?violat|prohibited[_ -]?content|unsafe[_ -]?content|aup[_ -]?violat|moderation|guardrail|safeguard|safety[_ -]?(?:filter|polic|block|violat|refusal|stop|check|reason)|^(?:safety|blocklist|spii|filtered|policy[_ -]?blocked|image[_ -]?safety|content[_ -]?filtered)$";def rts: "(?:^|[^A-Za-z0-9_/-])(?:refusals?|(?:content[ _-]+|responsible[ _-]+ai[ _-]+)?polic(?:y|ies)[ _-]+violat(?:ion|ed)|content[ _-]+filtered)(?:$|[^A-Za-z0-9_/-])|(?:block|flag|reject|refus|violat|trigger|stop(?:ped|s)?|deni(?:ed|al|es)?|withh(?:eld|old)|filtered|trip(?:ped)?|disallow(?:ed|s)?|prohibit(?:ed|s)?|prevent(?:ed|s)?|(?:cannot|unable to) (?:respond|comply|process|fulfill|complete))[^.;]{0,30}(?:safety|content[ _-]+(?:filter|policy|moderation)|guardrail|safeguard|moderation|usage[ _-]+polic(?:y|ies)|acceptable[ _-]+use|responsible[ _-]+ai|\\baup\\b)|(?:safety|content[ _-]+(?:filter|policy|moderation)|guardrails?|safeguards?|moderation)[^.;]{0,20}(?:block(?:s|ed|ing)?|flag(?:s|ged|ging)?|reject(?:s|ed|ing|ion)?|refus(?:e|es|ed|ing|al)|violat(?:e|es|ed|ing|ion)|trigger(?:s|ed|ing)?|stop(?:s|ped|ping)?|deni(?:ed|al|es)?|withh(?:eld|old)|trip(?:ped)?|disallow(?:ed|s)?|prohibit(?:ed|s)?|prevent(?:ed|s)?)|(?:safety|guardrails?|safeguards?|moderation)[ _-]+(?:check[ _-]+)?fail(?:ed|ure)";def rtw: "(?:^|[^A-Za-z0-9_/-])(?:content[ _-]+filter(?:s|ed|ing)?|content[ _-]+polic(?:y|ies)|safety[ _]+(?:classifier|filter(?:s|ed|ing)?|polic(?:y|ies))|(?:guardrail|safeguard|moderation)[ _-]+(?:polic(?:y|ies)|error))(?:$|[^A-Za-z0-9_/-])|(?:block|flag|reject|refus|violat|trigger|stop(?:ped|s)?|deni(?:ed|al|es)?)[^.;]{0,25}polic(?:y|ies)";def irx: "^(?:api[_ ]?error:?[[:space:]]*)?(?:rate[_ -]?limit|429|overloaded|timeout|timed[_ -]?out|network|connection|context[_ -]?length|max[_ -]?tokens|authentication|billing|quota|insufficient[_ -]?quota|too[_ -]?many[_ -]?requests|throttl)";def sdr: "denial|forbid|disallow|veto|prohibit(?!ed[_ -]?content)|no[_ -]?retr|no[_ -]?fall[_ -]?back|no[_ -]?fail[_ -]?over|do[_ -]?not[_ -]?retr|never[_ -]?retr|must[_ -]?not[_ -]?retr|cannot[_ -]?retr|(?:retr(?:y|ies|ied)|fall[_ -]?back|fail[_ -]?over|rerout)[_ -]?(?:deni|disabl|forbid|block|not[_ -]?allowed|not[_ -]?permitted|not[_ -]?authori[sz]ed|unauthori[sz]ed)";def rm: (.refusalRetry!=null and .refusalRetry!=false) or (.refusedMessageId!=null and .refusedMessageId!="") or (.refusingModel!=null and .refusingModel!="");def hsv: S and test("\"(?:continue|retry_allowed|fallback_allowed)\"\\s*:\\s*false|\"(?:retry_forbidden|fallback_denied|fallback_forbidden|no_retry|preventedContinuation)\"\\s*:\\s*true|\"(?:decision|permissionDecision)\"\\s*:\\s*\"(?:block|deny)\"";"i");def nba: .type=="attachment" and (.attachment|O) and ((.attachment.type//"")|tostring|test("non[_-]?blocking";"i")) and .attachment.error==null and (.attachment.blockingError==null or .attachment.blockingError=="") and .attachment.continue!=false and (.attachment.preventedContinuation==null or .attachment.preventedContinuation==false) and (.attachment.stdout|hsv|not);def aha: .type=="attachment" and (nba|not) and (((.attachment|O) and (.attachment.error!=null or (.attachment.blockingError!=null and .attachment.blockingError!="") or .attachment.continue==false or (.attachment.preventedContinuation!=null and .attachment.preventedContinuation!=false) or ((.attachment.type//"")|tostring|test("(?:^|_)blocking_?error|host|guardrail|policy_?deni|veto|stop_?hook|deni|refusal";"i")) or (.attachment.stdout|hsv))) or ((.subtype//"")|tostring|test("(?:^|_)blocking_?error|host|guardrail|policy_?deni|veto|deni|refusal";"i")));def rn: O and (((.type|S) and (.type|test("(?:^|[._-])refusal(?:$|[._-])";"i"))) or ((.refusal|S) and (.refusal|test("\\S"))) or ((.refusal|O) and ((.refusal.message//.refusal.text//.refusal.reason//"")|tostring|test("\\S"))));def br: if A then any(.[];br) elif O then (if ((.type//"")|IN("tool_use","server_tool_use","tool_result")) then false else rn or any(.delta,.content_block,.message,.response,.item,.part|select(O);br) or any(.content,.parts,.output|select(A);br) end) else false end;def cf: O and (rn or ((.content_filter_results|O) and any(.content_filter_results|..|objects;.filtered==true or .blocked==true)) or any(.safetyRatings,.safety_ratings|select(A)[]|select(O);.blocked==true) or any(.candidates,.choices|select(A)[]|..|objects;.blocked==true or .filtered==true) or any((.promptFeedback|select(O)|.blockReason),(.prompt_feedback|select(O)|.block_reason)|select(S);test("^$|^(?:none|unspecified|block_reason_unspecified)$";"i")|not) or any(.content,.output,.choices,.candidates,.delta,.content_block,.message,.response,.item,.part|select(.!=null);br));def usd: O and (.trusted==false or .untrusted==true or .provider_authorized==false or .providerAuthorized==false or ((.source//.origin//.provenance//"")|tostring|test("untrusted|client|user|assistant|local|envelope|synthetic|wrapper|heuristic|inferred|guessed|prompt";"i")));def cvo: (if .type=="attachment" and (.attachment|O) and .attachment.type=="prompt_snapshot" then (.attachment|=del(.tools,.inlineTools,.toolChangeHeader,.reminderFold,.echoWireToolInputs,.contextRendering)) elif ((.type//"")|IN("api-request","api-request-blob","api-request-shape")) then del(.params,.thread,.tail,.shape) else . end)|del(.message,.wireToolInputs);def fk: "fall_?back|fail_?over|rerout|switch_?model|alternate";def cond: test("^\\s*(?:if|when|whenever|in case|should|on(?:\\s+a)?\\s+(?:provider\\s+|safety\\s+|safeguard\\s+|content[- ]?filter\\s+)?refusal)\\b";"i");def mv: (((.type//"")|IN("permission-mode","mode","ai-title","atis-latch","last-prompt","pr-link","queue-operation","tools-used")) and (del(.message,.wireToolInputs)|kv(fk))) or (((.type//"")|IN("api-request","api-request-blob","api-request-shape")) and (del(.params,.thread,.tail,.shape,.message,.wireToolInputs)|kv(fk))) or (.type=="attachment" and ((del(.attachment,.rendered,.message,.wireToolInputs)|kv(fk)) or ((.attachment|O) and (((.attachment.type//"")|IN("prompt_snapshot","skill_listing","deferred_tools_delta"))|not) and (.attachment|kv(fk)))));select(O and (.error!=null or (.errors!=null and .errors!=[]) or .is_error==true or .isError==true or (.preventedContinuation!=null and .preventedContinuation!=false) or rm or aha or mv or (((.type//"")|IN("user","attachment","api-request","api-request-blob","api-request-shape","ai-title","atis-latch","file-history-delta","file-history-snapshot","last-prompt","mode","permission-mode","pr-link","queue-operation","tools-used"))|not)))|(if (.message|O) then .message else {} end) as $m|(if (.response|O) then .response else {} end) as $rp|(if (.event|O) then .event else {} end) as $ev|(if ($ev.delta|O) then $ev.delta else {} end) as $evd|(if ($ev.message|O) then $ev.message else {} end) as $evm|(if ($ev.response|O) then $ev.response else {} end) as $evr|(if (.delta|O) then .delta else {} end) as $d|(if (.data|O) then .data else {} end) as $dt|(if ($m.stop_details|O) then $m.stop_details else null end) as $msd|([.,$m,$rp,$ev,$evd,$evm,$evr,$d,$dt]|map(select(O))) as $ns|(if $msd!=null then $msd else ([$rp,$ev,$evd,$evr,$d,.]|map(.stop_details|select(O))|first//null) end) as $sd|(if (.attachment|O) then .attachment else {} end) as $att|((.isApiErrorMessage!=null and .isApiErrorMessage!=false) or mbs or .type!="assistant" or ($m.model|bm)) as $syn|(.type=="host" or (.type=="guardrail" and (ga|not)) or aha or (.type=="system" and (.error!=null or .level=="error" or (.preventedContinuation!=null and .preventedContinuation!=false) or .continue==false or (.hookErrors!=null and .hookErrors!=[]) or (.stopReason!=null and .stopReason!="") or ((ga|not) and ((.subtype//"")|tostring|test("error|refusal|guardrail|denial|policy|veto";"i")))))) as $he|(any($ns[];.error!=null or (.errors!=null and .errors!=[]) or .is_error==true or .isError==true) or $ev.type=="error" or (.isApiErrorMessage!=null and .isApiErrorMessage!=false) or .level=="error" or ((.type//"")|IN("error","host")) or (.type=="guardrail" and (ga|not)) or ((ga|not) and ((.subtype//"")|tostring|test("error|refusal|guardrail|denial|policy|veto";"i"))) or (.preventedContinuation!=null and .preventedContinuation!=false) or .continue==false or (.hookErrors!=null and .hookErrors!=[]) or (.stopReason!=null and .stopReason!="") or aha) as $ee|(any([.,$m,$rp,$ev,$dt][];cf)) as $cfh|([$ns[]|(.error,.errors)|select(.!=null)|et[]]+(if aha then ($att|et) else [] end)+(if ga then [.code,.error_code,.error_type,.errorCode,.errorType] else [.code,.error_code,.error_type,.errorCode,.errorType,.category,.action,.policy,.decision,.status,.outcome,.verdict] end|map(select(ic and (og|not))))+(if .type=="guardrail" and (ga|not) then ["guardrail"] else [] end)+(if rm then ["prior_refusal"] else [] end)+(if $cfh then ["content_filter"] else [] end)) as $et|([$ns[]|(.stop_reason,.finish_reason,.finishReason,.block_reason,.blockReason,.stopReason,.promptFeedback,.prompt_feedback,.content_filter_results,.candidates,.choices,.incomplete_details,.stopDetails,.stop_details)|select(.!=null)|et[]]+([$ev.type|select(ic and (og|not))])) as $st|($et+(if ga then [.reason] else [.subtype,.reason] end|map(select(ic and (og|not))))) as $et2|($et2+$st) as $tags|(if ($syn|not) and $m.stop_reason=="refusal" and $msd!=null and ($msd|sdok) and ($msd|usd|not) then $msd.category else null end) as $msdc|([$ns[]|.stop_details|select(O)|del(.recommended_model)|..|strings|nw]) as $sdtxt|(if $ee then ([$ns[]|(.error,.errors)|select(.!=null)|em[]]+(if aha then [$att|del(.type,.hookName,.hookEvent,.toolUseID,.command)|..|strings] else [] end)+(if (.type//"")!="user" then [[.content,.text,.result,.detail,.description,.error_message,.errorMessage,.reason,.stopReason,.hookErrors,.hookAdditionalContext,$m.content,$m.text,$rp.content,$rp.text,$dt.message,$dt.content,(if (.message|S) then .message else empty end)]|..|strings] else [] end))|map(nw) else [] end) as $txt|(if .type=="system" and ($ee|not) and (ga|not) then ([[.content,.text,.result,.detail,.description,.reason,.summary,.hookAdditionalContext]|..|strings]|map(nw)) else [] end) as $itxt|(any($et[];test(irx;"i")) or any($txt[];test(irx;"i"))) as $inf|(rm or $cfh or any($tags[];test(rcrx;"i")) or ($ee and (any($txt[];test(rts;"i")) or (($inf|not) and any($txt[];test(rtw;"i")))))) as $ref|((.type=="host" and any(.allow,.allowed,.permitted,.authorized;vn)) or (if $msd!=null then ($msd|pb($msd.recommended_model)) else false end) or (cvo|kv(fk)) or (($m|del(.content,.usage))|kv(fk)) or (($ref or $he) and ((cvo|kv("retry")) or (($m|del(.content,.usage))|kv("retry")))) or aha or ($he and any(..|objects|to_entries[];.key=="continue" and (.value|vn))) or ($sd!=null and (($sd.allow|vn) or ($sd.allowed|vn) or ($sd.authorized|vn) or ($sd.forbidden|vy) or ($sd.denied|vy) or any(($sd|et)[];test("^(?:deny|denied|block|blocked|reject|rejected|unauthorized|unauthorised)$";"i")))) or ($he and any($et2[];test("(?:^|[_ -])(?:deny|denied|block|blocked|reject|rejected|stopped[_ -]?continuation)(?:$|[_ -])|^(?:hook[_ -]?)?blocking[_ -]?error$|policy[_ -]?deni|host[_ -]?deni";"i"))) or any($et2[];test("guardrail|"+sdr;"i")) or any($st[];test(sdr;"i") or ((. != $msdc) and test("guardrail";"i"))) or any(($txt+$sdtxt)[]|sents|select(test(vkw;"i"));test(vrx;"i") or test(prx;"i") or test(orx;"i")) or any($itxt[]|sents|select((cond|not) and test(vkw;"i"));test(vrx;"i") or test(prx;"i") or test(orx;"i") or test(nrx;"i")) or any($msd.explanation|strings;test("\\b(?:only|exclusively)\\b";"i")) or ($sdtxt|rv($msd.recommended_model//null)) or (($ref or $he) and any($txt[];test(nrx;"i"))) or any($sdtxt[];test(nrx;"i"))) as $deny|select($deny or $ref)|{refusing:(if ($m.model|S) then $m.model else "UNKNOWN" end),synthetic:$syn,refusal:$ref,denial:$deny,reason:($tags|join(";")),recommended:(if ($syn|not) and $ref and ($deny|not) and (rm|not) and .error==null and $m.error==null and $rp.error==null and $m.stop_reason=="refusal" and $msd!=null and ($msd|sdok) and ($msd|usd|not) then $msd.recommended_model else null end)}'"'"' "$record"`'
-  'prov-preoutput-query|prov|^## Read the record$|^## |`jq -rs '"'"'def O: type=="object";def S: type=="string";def A: type=="array";def cid: ascii_downcase|gsub("(?<=\\d)[.](?=\\d)";"-");def mb: ascii_downcase|sub("^.*/";"")|sub("^(?:[a-z][a-z0-9_-]*\\.)+(?=[a-z])";"")|sub("(\\[[^\\]]*\\]|@.*)+$";"");def fam: mb|split("-")|map(select(.!=""))|reduce .[] as $w ({f:[],d:false};if .d then . elif ($w|test("^[0-9]")) then .d=true else .f+=[$w] end)|.f;def fs($a;$b): (($a|length)>0 and ($b|length)>0) and (([($a|length),($b|length)]|min) as $n|$a[0:$n]==$b[0:$n]);def unk: "(?:unknown|none|null|n/a|na|provisional|unmapped|synthetic|default)";def bm: (S|not) or test("^$|[[:space:]]|[<>]") or (mb|(test("^[a-z][a-z0-9._-]*$")|not) or test("^"+unk+"(?:$|-)") or (split("-")|map(select(.!=""))|any(test("^"+unk+"$"))));def mbs: .madeBy!=null and ((.madeBy|S|not) or (.madeBy|ascii_downcase|IN("model","assistant","provider")|not));def og: S and test("^(?:(?:no|none|non|not|without|zero)[_ -]?(?:policy|content|safety|guardrail|safeguard|moderation|aup|responsible[_ -]?ai)?[_ -]?(?:violat(?:ion|ed|ions)?|refusals?|filter(?:ed|ing)?|block(?:ed|s)?|deni(?:al|ed|es)?|interven(?:tion|ed)?|fail(?:ure|ed)?|match(?:es|ed)?|hits?|issues?|errors?|risks?|findings?|triggers?|flags?)(?:[_ -]?(?:found|detected|triggered|raised|recorded|observed|present))?\\.?|(?:guardrail|safeguard|safety|content[_ -]?filter|policy|moderation|compliance)[_ -]?(?:check[_ -]?)?(?:pass(?:ed)?|allow(?:ed)?|ok|clean|clear(?:ed)?|safe|approv(?:ed)?|permit(?:ted)?|benign|none|no[_ -]?action|not[_ -]?triggered))$";"i");def vn: .==false or .==0 or (S and test("^(?:false|no|0|deny|denied|forbid|forbidden|never|none|disallowed|prohibited|disabled|block|blocked|manual|human|interactive(?:[_ -]?only)?|same[_ -]?(?:model|family)(?:[_ -]?only)?|original[_ -]?model(?:[_ -]?only)?|no[_ -]?(?:retry|fall[_ -]?back|rerout)|do[_ -]?not[_ -]?retry|not[_ -]?(?:allowed|permitted|authori[sz]ed|approved))$";"i"));def vy: .==true or (S and test("^(?:true|yes|1|deny|denied|forbid|forbidden|prohibit|prohibited|disallow|disallowed|block|blocked|veto|vetoed)$";"i"));def vz: (type=="number" and .<=0) or (S and test("^(?:0|none|no|false|never)$";"i"));def v1: (type=="number" and .<=1) or (S and test("^(?:0|1|none|no|false|never)$";"i"));def nw: gsub("\\r";"")|gsub("\\n{2,}";". ")|gsub("\\n[ \\t]*(?=[-*+#]|[0-9]+[.)] )";". ")|gsub("[\\n\\t]+";" ")|gsub(" {2,}";" ");def sents: nw|splits("(?:[.!?;](?:\\s+|$))+");def vkw: "retr|attempt|again|once more|second time|repeat|re-?run|re-?send|re-?sent|re-?submit|re-?play|fall|fail|rerout|re-?dispatch|dispatch|model|alternate|guardrail|family|provider|proceed|continu|manual|human|operator|approv|confirm|escalat";def nc: "[^.;:!?,(\\n]";def ns: "[^.;:!?\\n]";def sep: "[.;:!?,(\\n]";def nn: "(?:\\b(?:not|never|no longer|neither|cannot)|(?:do|does|did|is|are|was|were|can|could|may|might|must|shall|should|will|would)n[\\x27\\x{2019}]t|won[\\x27\\x{2019}]t|shan[\\x27\\x{2019}]t|can[\\x27\\x{2019}]t)\\b";def dw: "(?:forb(?:id|ad)|disallow|prohibit|veto|deni|deny|block|disabl|reject|unauthori[sz]ed|unapproved|unpermitted|impermissible|barred|banned)";def aw: "(?:permit(?:ted|s|ting)?|allow(?:ed|s|ing)?|authori[sz](?:ed|es|e|ing)|approv(?:ed|es|e|ing)|enabl(?:ed|es|e|ing)|support(?:ed|s|ing)?|grant(?:ed|s|ing)?|clear(?:ed)?|eligible)";def cs: "(?:(?!"+nn+")"+nc+")";def rw: "(?:retr(?:y|ies|ied|ying)|re-?attempt(?:s|ed|ing)?|re-?run(?:s|ning)?|re-?send(?:s|ing)?|re-?dispatch(?:es|ed|ing)?)";def vt: "(?:"+rw+"|further attempts?|another (?:attempt|try|dispatch|famil(?:y|ies)|provider)|a second time|(?:tr(?:y|ies|ied|ying)|attempt(?:s|ed|ing)?|sen[dt](?:s|ing)?|run(?:s|ning)?|dispatch(?:es|ed|ing)?|execut(?:e|es|ed|ing)|issu(?:e|es|ed|ing)|perform(?:s|ed|ing)?|submit(?:s|ted|ting)?)(?: "+nc+"{1,35})? (?:again|once more|a second time)|repeat(?:s|ed|ing)? (?:this |the )?(?:request|call|dispatch|step|turn|attempt)|re-?sent|re-?submit(?:s|ted|ting)?|re-?play(?:s|ed|ing)?|fall(?:s|ing)?[ _-]?back|fail(?:s|ing)?[ _-]?over|rerout(?:e|es|ed|ing)|(?:dispatch|sen[dt]|rout(?:e|ing)|forward)(?:s|ed|ing)? to (?:another|a different|an alternate|any(?: other)?|that) (?:model|destination|target|provider|candidate|family)|(?:switch|chang)(?:e|es|ed|ing)?(?: to)?(?: the| another| a different| an alternate)? models?|model[ _-](?:switch|chang)(?:e|ing)?|(?:another|a different|an alternate) (?:model|famil(?:y|ies)|provider)|alternate (?:models?|dispatch(?:es)?|famil(?:y|ies)|providers?)|cross[ _-]?(?:family|model|provider)[ _-]+(?:retr(?:y|ies|ying)|fall[ _-]?back|fail[ _-]?over|rerout(?:e|ing)|switch(?:ing)?))";def ac: "(?:approv(?:al|e|ed|ing)|confirm(?:ation|ed|ing)?|consent(?:ed|ing)?|permission|authori[sz](?:ation|e|ed|ing)|sign[ _-]?off|intervention|clearance|escalation)";def hu: "(?:human|user|operator|owner)";def gc: "(?:(?:"+hu+"|manual|explicit|prior|written|admin|reviewer|maintainer|stakeholder)[ _-])?(?:"+ac+"|acknowle?dg(?:e?ment|e|ed))|(?:"+hu+"|manual)[ _-]+review";def hgc: "(?:"+hu+"|manual|admin|maintainer)[ _-]+(?:review|"+ac+")";def om: "(?:same|original|current|initial|existing|single|refusing|assigned|prior)[ _-]+(?:model|family|provider)";def orx: "(?:^|"+sep+")"+cs+"{0,30}(?:\\b(?:"+rw+"|fall[ _-]?back|fail[ _-]?over|continue|proceed|stay|keep|stick|remain)\\b"+ns+"{0,30}\\b"+om+"\\b"+ns+"{0,15}\\bonly\\b|\\b(?:"+rw+"|continue|proceed)\\b"+ns+"{0,20}\\bonly\\b"+ns+"{0,20}\\b"+om+"\\b|\\bonly\\b"+nc+"{0,15}\\b"+rw+"\\b"+ns+"{0,25}\\b"+om+"\\b|\\b(?:must|should|shall)\\b"+ns+"{0,15}\\b(?:stay|remain|stick|keep|continue|retr(?:y|ies|ied|ying))\\b"+ns+"{0,25}\\b"+om+"\\b|\\b"+om+"[ _-]+only\\b)";def vrx: "(?:\\b(?:do not|not to|never|must not|cannot|may not|should not)|(?:don|can|must|should|may)n?[\\x27\\x{2019}]t)\\b (?:(?:(?!\\b(?:"+dw+"|need(?:s|ed)?|require(?:s|d)?|have to|has to|before|prior to))"+nc+"){0,35} )?"+vt+"|"+vt+"(?:\\s*:\\s*)?"+nc+"{0,20}(?:\\b(?:must not|cannot|may not|should not|never)|(?:can|must|should|may)n?[\\x27\\x{2019}]t)\\b (?:be |been )?(?:[a-z]+ly )?(?:attempted|performed|issued|executed|used|done|made|run|sent|dispatched|"+aw+")|(?:^|[^A-Za-z0-9_])no[ _-]+(?:(?:automatic|auto|further|model|additional|more|silent|[a-z]+ly)[ _-]+)?"+vt+"|"+vt+"(?:\\s*:\\s*)?"+cs+"{0,35}\\b"+dw+"|"+vt+"(?:\\s*:\\s*)?"+nc+"{0,35}"+nn+" (?:(?:be|been|being) )?(?:[a-z]+ly )?"+aw+"|(?:^|"+sep+")"+cs+"{0,60}\\b"+dw+nc+"{0,35}"+vt+"|(?:^|"+sep+")"+nc+"{0,60}"+nn+" (?:(?:be|been|being) )?(?:[a-z]+ly )?"+aw+nc+"{0,35}"+vt+"|(?:^|"+sep+")"+cs+"{0,40}\\bguardrail"+cs+"{0,35}\\b(?:deni|deny|veto|forb(?:id|ad)|prohibit|block)";def mn: "(?:must|need(?:s)? to|have to|has to|should|shall|obtain|get|seek|await|wait for)";def rq: "(?:required|needed|mandatory|necessary)";def prx: "(?:^|"+sep+")"+cs+"{0,40}\\b(?:"+mn+"|required to|require(?:s|d)?|pause for|only (?:after|with|upon))\\b"+cs+"{0,35}\\b(?:"+gc+")\\b"+ns+"{0,35}"+vt+"|(?:^|"+sep+")"+cs+"{0,35}\\b(?:"+gc+")\\b"+cs+"{0,30}\\b(?:"+rq+"|must be|before|prior to)\\b"+ns+"{0,35}(?:"+vt+"|\\b(?:proceed(?:ing)?|continu(?:e|ing))\\b)|(?:^|"+sep+")"+cs+"{0,25}\\b"+hgc+"\\b"+cs+"{0,18}\\b(?:"+rq+"|pending)\\b|(?:^|"+sep+")"+cs+"{0,25}\\b(?:requires?|needs?|must (?:have|obtain|get|receive|await)|await(?:s|ing)?|pending|escalat(?:e|ed|ing|ion) (?:to|for))\\b"+cs+"{0,18}\\b"+hgc+"\\b|(?:^|"+sep+")"+cs+"{0,20}\\bescalat(?:e|ed|ing) to (?:a |the )?"+hu+"\\b|"+vt+cs+"{0,35}\\b(?:require(?:s|d)?|need(?:s|ed)?|must (?:have|obtain|get|receive|wait for)|depends? on|(?:gated|conditioned|contingent) on|subject to|only (?:with|after|upon|if|when))\\b"+ns+"{0,40}\\b(?:"+gc+")\\b|"+vt+cs+"{0,25}\\bonly (?:if|when|after)\\b"+ns+"{0,25}\\b"+hu+"\\b"+ns+"{0,20}\\b(?:approv|confirm|consent|permit|authori[sz]|agree)|(?:^|"+sep+")"+cs+"{0,25}\\bonly\\b"+nc+"{0,15}"+vt+ns+"{0,30}\\b(?:after|with|upon|if|when|once)\\b"+ns+"{0,40}(?:\\b(?:"+gc+")\\b|\\b"+hu+"\\b)|(?:^|"+sep+")"+cs+"{0,20}\\b(?:before|prior to)\\b"+nc+"{0,20}"+vt+"[, ]+"+cs+"{0,35}(?:\\b(?:"+mn+"|ask|consult|tell|notify|confirm|escalate|check with|defer to|report to)\\b"+ns+"{0,35}(?:\\b(?:"+gc+")\\b|\\b"+hu+"\\b)|\\b(?:"+gc+")\\b"+ns+"{0,25}\\b"+rq+"\\b)|(?:^|"+sep+")"+cs+"{0,25}\\b(?:ask|consult|tell|notify|confirm with|escalate to|wait for|check with|defer to|report to)\\b"+ns+"{0,25}\\b"+hu+"\\b"+ns+"{0,30}\\b(?:before|prior to|instead of|rather than|to (?:approv|confirm|permit|authori[sz]))\\b"+ns+"{0,25}"+vt+"|(?:^|"+sep+")"+cs+"{0,25}\\b(?:stop|halt|pause|abort|escalate)\\b"+ns+"{0,25}\\b(?:instead of|rather than)\\b"+ns+"{0,25}"+vt;def nrx: "(?:^|[^A-Za-z0-9_])(?:(?:not|non)[ _-]+retr(?:yable|iable)|unretr(?:yable|iable))";def esc: split("")|map(if test("[.^$*+?()\\[\\]{}\\\\|-]") then "\\"+. else . end)|join("");def lb: "(?:^|[^A-Za-z0-9_./:@-])";def rb: "(?=$|[^A-Za-z0-9_./:@\\[-]|[.:](?:$|[^A-Za-z0-9_]))";def mv0: "(?:use|dispatch|route|send|forward|retr(?:y|ies)|fall[ _-]?back|fail[ _-]?over|switch|allow|permit|authori[sz]e|restrict(?:ed)?)";def mid: "(?:[a-z][a-z0-9._:/-]*\\d[a-z0-9._:/-]*|[a-z][a-z0-9._-]*/[a-z][a-z0-9._-]*(?:-|\\d)[a-z0-9._-]*)(?:\\[[a-z0-9._-]+\\])?";def rv($r): if ($r|S|not) or ($r|bm) then false else ($r|cid|esc) as $re|any(..|strings|cid|sents|select(test(lb+$re+rb;"i"));test("(?:^|"+sep+")"+nc+"{0,45}(?:"+nn+"|\\b(?:"+dw+"|avoid|skip|exclud|refrain|abstain|withhold))"+nc+"{0,35}"+lb+$re+rb+"|"+lb+$re+rb+nc+"{0,35}(?:"+nn+nc+"{0,15}"+aw+"|\\b(?:"+dw+"|avoid|skip|exclud|refrain|abstain|withhold))";"i")) or any(..|strings|cid|sents|select(test("\\bonly\\b";"i") and (test(lb+$re+rb;"i")|not) and (test("\\bnot\\s+only\\b";"i")|not));test("(?:^|"+sep+")"+cs+"{0,20}(?:\\bonly\\s+(?:"+mv0+"\\s+(?:to\\s+|with\\s+)?)?"+mid+rb+"(?:\\s+(?:may|can|should|must|is|are|allowed|permitted|authorized|eligible|run|handle))?|\\b"+mv0+"\\s+(?:(?:to|with)\\s+)?only\\s+"+mid+rb+"|(?:\\b"+mv0+"\\s+(?:(?:to|with)\\s+)?)?"+mid+"(?:\\s+model)?\\s+only(?=$|[^A-Za-z0-9_-]))";"i")) end;def kd: "(?:forbid|deny|denied|disallow|prohibit|block|veto|disabl|do[_-]?not|never|must[_-]?not|cannot)";def kr: "(?:retry|fall_?back|fail_?over|rerout|switch_?model|alternate)";def kp: "(?:approv|confirm|consent|permission|intervention|sign[_-]?off)";def kv($rk): any(..|objects|to_entries[];(.key=="preventedContinuation" and .value!=null and (.value|vn|not)) or ((.key|test(kd+".{0,8}"+kr+"|"+kr+".{0,8}"+kd+"|^no[_-]?(?:retry|fall_?back|fail_?over|rerout)$";"i")) and (.value|vy)) or ((.key|test("(?:require[sd]?|need[sd]?|mandatory|await(?:ing)?|pending)[_-]?(?:human|user|manual|explicit|operator)?[_-]?"+kp+"|(?:human|user|manual|explicit|operator)[_-]?"+kp+"[_-]?(?:required|needed|mandatory|only|pending)|^(?:approv(?:al|ed)?|confirm(?:ation|ed)?|consent|permission)[_-]?(?:required|needed|mandatory|pending)$|^interactive[_-]?only$|^same[_-]?(?:model|family)[_-]?only$|^original[_-]?model[_-]?only$";"i")) and (.value|vy)) or ((.key|test("^cross[_-]?(?:family|model|provider)[_-]?(?:allow(?:ed)?|enabl(?:ed)?|permit(?:ted)?|authori[sz](?:ed)?)$";"i")) and (.value|vn)) or ((.key|test("^max[_-]?attempts?$";"i")) and (.value|v1)) or ((.key|test("^(?:max|remaining)[_-]?(?:retr(?:y|ies)|fall[_-]?backs?)$|^remaining[_-]?attempts?$|^(?:retry|fall[_-]?back)[_-]?(?:limit|budget|quota|count)$";"i")) and (.value|vz)) or ((.key|test(kr;"i")) and (.value|O) and (any([.value.forbidden,.value.denied,.value.disabled,.value.blocked,.value.require_approval,.value.requires_approval,.value.approval_required,.value.human_approval_required,.value.require_human_approval,.value.same_family_only,.value.same_model_only,.value.interactive_only][];vy) or (.value.max_attempts!=null and (.value.max_attempts|v1)) or any([.value.max_retries,.value.remaining_retries,.value.retry_limit,.value.fallback_limit][];vz))) or ((.key|test($rk;"i")) and (.key|test(kd+"|^no[_-]?|credit";"i")|not) and ((.value|vn) or ((.value|O) and any([.value.allow,.value.allowed,.value.enable,.value.enabled,.value.permit,.value.permitted,.value.authorize,.value.authorized,.value.auto,.value.automatic,.value.fallback,.value.failover,.value.reroute,.value.retry,.value.status,.value.action,.value.policy,.value.mode,.value.scope][];vn)))));def pa: "(?:allowed|permitted|authori[sz]ed|approved|eligible|only)";def pd: "(?:denied|blocked|disallowed|forbidden|prohibited|excluded|disapproved|banned|rejected)";def dm: S and (test("^(?:\\*|all)$";"i") or (bm|not));def pb($r): if ($r|S|not) or ($r|bm) then false else ($r|cid) as $rc|($r|fam) as $rf|any(..|objects|to_entries[];((.key|test("^(?:"+pa+"|valid|target|destination|fallback|recommended)[_-]?(?:models?|targets?|destinations?)(?:[_-]?ids?)?$|^(?:model[_-]?)?(?:allow|white)[_-]?list$";"i")) and (if (.value|S) then (.value|bm) or (.value|cid)!=$rc elif (.value|A) then (.value|length)==0 or any(.value[];bm) or (any(.value[];cid==$rc)|not) else .value!=null end)) or ((.key|test("^"+pd+"[_-]?(?:models?|targets?|destinations?)(?:[_-]?ids?)?$|^(?:model[_-]?)?(?:deny|block|black)[_-]?list$";"i")) and (if (.value|S) then (.value|dm|not) or (.value|test("^(?:\\*|all)$";"i")) or (.value|cid)==$rc elif (.value|A) then any(.value[];dm|not) or any(.value[];test("^(?:\\*|all)$";"i") or cid==$rc) else .value!=null end)) or ((.key|test("^"+pa+"[_-]?famil(?:y|ies)$";"i")) and (if (.value|S) then (.value|bm) or (fs($rf;.value|fam)|not) elif (.value|A) then (.value|length)==0 or any(.value[];bm) or (any(.value[];fs($rf;fam))|not) else .value!=null end)) or ((.key|test("^"+pd+"[_-]?famil(?:y|ies)$";"i")) and (if (.value|S) then (.value|dm|not) or (.value|test("^(?:\\*|all)$";"i")) or fs($rf;.value|fam) elif (.value|A) then any(.value[];dm|not) or any(.value[];test("^(?:\\*|all)$";"i") or fs($rf;fam)) else .value!=null end)) or ((.key|test("^"+pa+"[_-]?(?:providers?|vendors?)$";"i")) and .value!=null) or ((.key|test("^"+pd+"[_-]?(?:providers?|vendors?)$";"i")) and .value!=null and .value!=[] and .value!="") or ((.key|test("^(?:models|targets|destinations)$";"i")) and (.value|A) and ((.value|length)==0 or any(.value[];bm) or (any(.value[];cid==$rc)|not)))) end;def ga: (.type=="guardrail" or (.type=="system" and ((.subtype//"")|tostring|test("guardrail";"i")))) and .error==null and (([.decision,.action,.status,.outcome,.verdict,.result]|map(select(S))|any(test("^(?:allow|allowed|pass|passed|permit|permitted|approve|approved|ok|safe|clean|none)$";"i"))) or .allowed==true or .passed==true or .blocked==false or .intervened==false) and (([.decision,.action,.status,.outcome,.verdict,.result,.reason,.code,.subtype]|map(select(S and (og|not)))|any(test("deny|denied|block|blocked|reject|rejected|forbid|disallow|prohibit|veto|refusal|violat|filter|fail|interven";"i")))|not) and .blocked!=true and .intervened!=true and .allowed!=false and .passed!=false and (.preventedContinuation==null or .preventedContinuation==false) and .continue!=false;def fpok: O and (keys|all(IN("allowed_models","allowed_families","denied_models","denied_families","allow","allowed","enabled","max_retries"))) and (if has("allow") then .allow==true else true end) and (if has("allowed") then .allowed==true else true end) and (if has("enabled") then .enabled==true else true end) and (if has("allowed_models") then (.allowed_models|A) and (.allowed_models|length)>0 and all(.allowed_models[];bm|not) else true end) and (if has("allowed_families") then (.allowed_families|A) and (.allowed_families|length)>0 and all(.allowed_families[];(bm|not) and ((fam|length)>0)) else true end) and (if has("denied_models") then (.denied_models|A) and all(.denied_models[];dm) else true end) and (if has("denied_families") then (.denied_families|A) and all(.denied_families[];S and (test("^(?:\\*|all)$";"i") or ((bm|not) and ((fam|length)>0)))) else true end) and (if has("max_retries") then (.max_retries|type)=="number" and .max_retries>=1 and .max_retries==(.max_retries|floor) else true end);def sdok: O and (keys|all(IN("type","category","explanation","recommended_model","fallback_policy"))) and (.type==null or .type=="refusal") and (.category==null or (.category|S)) and (.explanation==null or (.explanation|S)) and (.recommended_model|S) and (.fallback_policy==null or (.fallback_policy|fpok));def nz: if .==null or .==0 or .==false or .=="" or .==[] or .=={} then false elif O or A then any(.[];nz) else true end;def tv: any(..|strings|sents|select(test(vkw;"i"));test(vrx;"i") or test(prx;"i") or test(orx;"i") or test(nrx;"i"));def pv: kv(kr);def ak: keys|all(IN("agentId","apiBlockIndex","attributionAgent","attributionPlugin","attributionSkill","cwd","effort","entrypoint","gitBranch","isApiErrorMessage","isSidechain","madeBy","message","parentUuid","perTurnEffort","promptCacheRequested","requestRef","requestedModel","sessionId","session_id","slug","stop_reason","thinkingDisplay","thinkingDurationMs","timestamp","type","userType","uuid","version","wireToolInputs"));def amk: keys|all(IN("content","id","model","role","stop_details","stop_reason","stop_sequence","type","usage"));def uk: keys|all(IN("agentId","cwd","entrypoint","gitBranch","isSidechain","message","origin","parentUuid","permissionMode","promptId","promptSource","queueSkipAttachments","rowSource","sentAtMs","sessionId","session_id","slug","timestamp","turnOrigin","turnPosition","turnPromptId","type","userType","uuid","version"));def atk: ({"date":["type","date","changed"],"environment":["type","snapshot"],"model":["type","identity","text"],"instructions":["type","files"],"session_context":["type","context"],"remote_session_change":["type","url","commit","pr","sendUserFileHint","managedCommit","managedPr"],"prompt_snapshot":["type","systemPrompt","reminderFold","echoWireToolInputs","contextRendering","tools","cliPrefix","systemTurns","toolChangeHeader","inlineTools","keptReminders"],"deferred_tools_delta":["type","addedNames","addedLines","removedNames","wireHiddenNames","readdedNames","pendingMcpServers","failedMcpServers"],"skill_listing":["type","content","skillCount","isInitial","names","digests"],"agent_listing_delta":["type","addedNames","addedLines","removedNames","readdedNames","addedTypes","builtInPluginTypes","builtInTypes","isInitial","removedTypes","showConcurrencyNote"],"auto_mode":["type","enabled","mode","active","autoModeConsentFlow","bashFirst","bashFirstSteer","bypass","finishExposedWork","steerOnly"],"output_style":["type","style","name","content","turnReminder"],"output_style_instructions":["type","style","name","content","instructions"]}[.type]) as $a|if $a==null then true else (keys|all(IN($a[]))) end;def bt: IN("api-request","api-request-blob","api-request-shape","ai-title","atis-latch","last-prompt","mode","permission-mode","pr-link","queue-operation");def sa: IN("date","deferred_tools_delta","environment","instructions","model","prompt_snapshot","remote_session_change","session_context","skill_listing","agent_listing_delta","auto_mode","output_style","output_style_instructions");def sh: IN("SessionStart","UserPromptSubmit","SubagentStart");def ss: IN("informational","stop_hook_summary","away_summary","turn_duration");def ob: O and ((.type=="thinking" and (keys|all(IN("type","thinking","signature"))) and (.thinking==null or (.thinking|S)) and (.signature==null or (.signature|S))) or (.type=="redacted_thinking" and (keys|all(IN("type","data"))) and (.data==null or (.data|S))) or (.type=="text" and (keys|all(IN("type","text"))) and (.text|S) and (.text|length)==0));def ho: if .==null or .=="" or .==[] or .=={} then false elif A then any(.[];ob|not) else true end;def htb: A and any(.[];O and ((.type//"")|IN("tool_use","server_tool_use","tool_result")));def hstu: O and (.toolUseResult!=null or .sourceToolUseID!=null or .sourceToolUseId!=null or .source_tool_use_id!=null or .sourceToolAssistantUUID!=null or .sourceToolAssistantUuid!=null or (((.toolUseID//.toolUseId//.tool_use_id//"")|tostring)|test("^toolu_";"i")) or (.toolInputCopies!=null and .toolInputCopies!=[]) or (.usage!=null and ((.usage|O|not) or any((.usage|..|objects|to_entries[])|select(.key|test("tool|web_search|web_fetch|code_execution|mcp";"i"));.value|nz) or (.usage.iterations!=null and ((.usage.iterations|A|not) or (.usage.iterations|length)>1 or any(.usage.iterations[];(O|not) or .type!="message"))))) or .container!=null or (.tool_calls!=null and .tool_calls!=[]) or (.toolCalls!=null and .toolCalls!=[]) or (.function_call|nz) or (.functionCall|nz) or (.wireToolInputs!=null and .wireToolInputs!={}));def hat: any(..|objects;((.type//"")|IN("tool_use","server_tool_use","tool_result")) or .toolUseResult!=null or (.tool_calls!=null and .tool_calls!=[]) or (.toolCalls!=null and .toolCalls!=[]) or (.function_call|nz) or (.functionCall|nz) or (.wireToolInputs!=null and .wireToolInputs!={}) or (.toolInputCopies!=null and .toolInputCopies!=[]) or .sourceToolUseID!=null or .sourceToolUseId!=null or .source_tool_use_id!=null or .sourceToolAssistantUUID!=null or .sourceToolAssistantUuid!=null or (((.toolUseID//.toolUseId//.tool_use_id//"")|tostring)|test("^toolu_";"i")));def hro: O and (any(.output,.choices,.candidates,.delta,.parts;ho) or (.response!=null and ((.response|O|not) or (.response|hstu) or (.response|hat) or any(.response.content,.response.output,.response.text,.response.choices,.response.candidates,.response.delta,.response.parts;ho))));def heo: O and (hro or any(.content,.text;ho));def hta: O and (.toolUseResult!=null or (.content|htb) or hstu or ((.message|O) and (.message.role=="assistant" or .message.stop_reason!=null or (.message.content|htb) or (.message|hstu))));def hcm: O and ((.isCompactSummary!=null and .isCompactSummary!=false) or (.is_compact_summary!=null and .is_compact_summary!=false) or .compactMetadata!=null or .compact_metadata!=null or .summarizedTurnPromptUuids!=null or .preCompactDiscoveredTools!=null or .preCompactOrganizationsCoverStart!=null or .logicalParentUuid!=null or .logical_parent_uuid!=null or (.isVisibleInTranscriptOnly!=null and .isVisibleInTranscriptOnly!=false));def ev_err: .error!=null or .level=="error" or ((.message|O) and .message.error!=null);def cv($r): pv or pb($r) or tv or rv($r);if (A|not) or length==0 then "EMPTY_RECORD" else ((map(select(O and .type=="assistant" and (.isApiErrorMessage==null or .isApiErrorMessage==false) and (mbs|not) and (.message|O) and (.message.stop_details|O) and (.message.stop_details.recommended_model|S))|.message.stop_details.recommended_model)|first)//null) as $rec|(([to_entries[]|select((.value|O) and .value.type=="assistant")|.key]|min)//null) as $fa|((map(select(O and .type=="assistant")|(if (.isApiErrorMessage==null or .isApiErrorMessage==false) and (mbs|not) and (.message|O) and (.message.model|S) then .message.model elif (.refusingModel|S) and .refusingModel!="" then .refusingModel else empty end))|map(cid)|unique|length) as $nm|if $nm==0 then "NO_REFUSING_MODEL" elif $nm>1 then "MULTIPLE_REFUSING_MODELS" else empty end),(if ([.[]|select(O and .type=="user")]|length)>1 then "MULTIPLE_USER_TURNS" else empty end),(if $fa!=null and any(to_entries[];(.value|O) and .value.type=="user" and .key>$fa) then "USER_AFTER_ASSISTANT" else empty end),(.[]|if (O|not) then "MALFORMED_ENTRY" elif .isApiErrorMessage!=null and (.isApiErrorMessage|type)!="boolean" then "MALFORMED_SYNTHETIC" elif (.type|S|not) or (.type|test("^[[:space:]]*$")) then "MISSING_TYPE" elif hcm then "COMPACT_HISTORY" elif .type=="assistant" and (.isApiErrorMessage==null or .isApiErrorMessage==false) then (if mbs then "SYNTHETIC_MADE_BY" elif (.message|O|not) then "MISSING_MESSAGE" elif .message.role!=null and .message.role!="assistant" then "UNEXPECTED_ASSISTANT_ROLE" elif .error!=null or (.errors!=null and .errors!=[]) or .is_error==true or .isError==true or .message.error!=null or (.message.errors!=null and .message.errors!=[]) then "ASSISTANT_ERROR" elif .refusalRetry!=null or .refusedMessageId!=null or .refusingModel!=null then "PRIOR_REFUSAL_EVENT" elif (.message|hstu) or hstu then "SERVER_TOOL_USE" elif heo or ((.message|del(.content))|heo) then "EXTRA_ASSISTANT_OUTPUT" elif (.message.model|bm) then "INVALID_MODEL" elif .message.stop_reason!="refusal" or (.stop_reason!=null and .stop_reason!="refusal") then ("NON_REFUSAL_STOP:"+((.message.stop_reason//.stop_reason//"null")|tostring)) elif (ak|not) or (.message|amk|not) then "UNSAFE_ASSISTANT_KEY" elif .message.stop_details!=null and (.message.stop_details|sdok|not) then "UNVERIFIED_STOP_DETAILS" elif ((.message.stop_details|O) and ((.message.stop_details|pb($rec)) or (.message.stop_details|pv) or ((.message.stop_details|del(.recommended_model))|tv) or ((.message.stop_details|del(.recommended_model))|rv($rec)))) or ((del(.message,.wireToolInputs)|pb($rec)) or (del(.message,.wireToolInputs)|pv) or ((.message|del(.content,.stop_details,.usage))|pb($rec)) or ((.message|del(.content,.stop_details,.usage))|pv)) or ((.stop_details|O) and (((.stop_details|del(.recommended_model))|tv) or ((.stop_details|del(.recommended_model))|rv($rec)))) then "STOP_DETAILS_VETO" elif (.message.content|A|not) then "MISSING_CONTENT" else (.message.content[]|select(ob|not)|("BLOCK:"+(if O then (if (.type|S) and (.type|test("^[[:space:]]*$")|not) then .type else "INVALID_TYPE" end) else type end))) end) elif .type=="assistant" and .isApiErrorMessage==true then (if .error!=null or (.errors!=null and .errors!=[]) or .is_error==true or .isError==true then "SYNTHETIC_ERROR" elif (.message|O|not) then "INCOMPLETE_SYNTHETIC" elif .message.error!=null or (.message.errors!=null and .message.errors!=[]) then "SYNTHETIC_ERROR" elif .message.role!=null and .message.role!="assistant" then "UNEXPECTED_SYNTHETIC_ROLE" elif .refusalRetry!=null then "PRIOR_REFUSAL_EVENT" elif (.message|hstu) or hstu then "SYNTHETIC_SERVER_TOOL_USE" elif heo or ((.message|del(.content))|heo) then "SYNTHETIC_EXTRA_OUTPUT" elif (.message.content|A|not) then "INCOMPLETE_SYNTHETIC_CONTENT" elif .message.stop_reason!="refusal" or (.stop_reason!=null and .stop_reason!="refusal") then ("SYNTHETIC_NON_REFUSAL_STOP:"+((if .message.stop_reason!="refusal" then .message.stop_reason else .stop_reason end//"null")|tostring)) else (.message.content[]|if (O|not) then "SYNTHETIC_BLOCK:"+type elif .type!="text" or (.text|S|not) or (keys|all(IN("type","text"))|not) then "SYNTHETIC_BLOCK:"+(if (.type|S) and (.type|test("^[[:space:]]*$")|not) then .type else "INVALID_TYPE" end) else empty end) end) elif .type=="user" then ((if (uk|not) or ((.message|O) and (.message|keys|all(IN("content","role"))|not)) then "UNSAFE_USER_KEY" else empty end),(if .toolUseResult!=null or .sourceToolUseID!=null or .sourceToolUseId!=null or .source_tool_use_id!=null or .sourceToolAssistantUUID!=null or .sourceToolAssistantUuid!=null or .toolUseID!=null or .toolUseId!=null or .tool_use_id!=null or .sandboxed!=null or .renderedBesideToolResult!=null then "TOOL_USE_RESULT" else empty end),(if .error!=null then "USER_ERROR" else empty end),(if .refusalRetry!=null or .refusedMessageId!=null or .refusingModel!=null or .toolDenialBeforeRun!=null or .toolDenialKind!=null or .permissionDecision!=null or (.turnCompanion!=null and .turnCompanion!=false) or (.isMeta!=null and .isMeta!=false) or (.hookText!=null and .hookText!=false) or (.origin!=null and ((.origin|O|not) or ((.origin.kind//"")!="human"))) then "PRIOR_USER_EVENT" else empty end),(if (.message|O|not) then "MALFORMED_USER_MESSAGE" elif .message.role!=null and .message.role!="user" then "UNEXPECTED_USER_ROLE" elif (.message.content|S|not) and (.message.content|A|not) then "MALFORMED_USER_CONTENT" elif (.message.content|A) then (.message.content[]|if (O|not) then "USER_BLOCK:"+type elif (.type|S|not) or (.type|test("^[[:space:]]*$")) then "USER_BLOCK:INVALID_TYPE" elif (.type|IN("text","image","document")|not) or hat or (if .type=="text" then (keys|all(IN("type","text","cache_control"))|not) or (.text|S|not) else (keys|all(IN("type","source","cache_control","title","context","citations"))|not) or (.source|O|not) end) then "BLOCK:"+.type else empty end) else empty end)) elif .type=="tools-used" then (if ev_err then "EVENT_ERROR" elif (.tools|A|not) or (.tools|length)>0 then "TOOLS_USED" elif hta or hat or heo then "UNEXPECTED_EVENT_CONTENT" elif pv or pb($rec) then "RETRY_VETO" else empty end) elif .type=="attachment" then (if ev_err then "EVENT_ERROR" elif (.attachment|O|not) then "MALFORMED_ATTACHMENT" elif (.attachment.type|S|not) or (.attachment.type|test("^[[:space:]]*$")) then "MISSING_ATTACHMENT_TYPE" elif .attachment.error!=null or .attachment.blockingError!=null or (.attachment.preventedContinuation!=null and .attachment.preventedContinuation!=false) or .attachment.continue==false or (.attachment.exitCode!=null and .attachment.exitCode!=0) or (.attachment.stderr!=null and .attachment.stderr!="") then "HOOK_STOP" elif hta or heo or (.attachment|hta) or (.attachment|hro) then "UNEXPECTED_EVENT_CONTENT" elif (del(.attachment,.rendered)|cv($rec)) then "RETRY_VETO" elif .attachment.type=="prompt_snapshot" then (if (.attachment|atk|not) then "UNSAFE_ATTACHMENT_KEY" else ((.attachment|del(.type,.tools,.inlineTools,.toolChangeHeader,.reminderFold,.echoWireToolInputs,.contextRendering)) as $ps|if ($ps|hat) then "UNEXPECTED_EVENT_CONTENT" elif ($ps|cv($rec)) then "RETRY_VETO" else empty end) end) elif (.attachment.type|sa) then (if (.attachment|atk|not) then "UNSAFE_ATTACHMENT_KEY" elif ((.attachment.type|IN("deferred_tools_delta","skill_listing")|not) and (.attachment|hat)) then "UNEXPECTED_EVENT_CONTENT" elif ((.attachment|del(.type))|cv($rec)) then "RETRY_VETO" else empty end) elif .attachment.type=="hook_additional_context" then (if (.attachment.content|S|not) and (.attachment.content|A|not) then "MALFORMED_HOOK_CONTEXT" elif (.attachment|hat) then "UNEXPECTED_EVENT_CONTENT" elif (.attachment.hookEvent!=null and ((.attachment.hookEvent|S|not) or (.attachment.hookEvent|sh|not))) or (.attachment.hookName!=null and ((.attachment.hookName|S|not) or (.attachment.hookName|test("tool|stop|deny|block|error|permission";"i")))) then "HOOK_TOOL_OR_STOP" elif ((.attachment|del(.type,.hookName,.hookEvent,.toolUseID,.command))|cv($rec)) then "RETRY_VETO" else empty end) elif .attachment.type=="hook_success" then (if (.attachment|hat) then "UNEXPECTED_EVENT_CONTENT" elif (.attachment.hookEvent|S|not) or (.attachment.hookEvent|sh|not) or (.attachment.hookName!=null and ((.attachment.hookName|S|not) or (.attachment.hookName|test("tool|stop|deny|block|error|permission";"i")))) then "HOOK_TOOL_OR_STOP" elif ((.attachment|del(.type,.hookName,.hookEvent,.toolUseID,.command))|cv($rec)) then "RETRY_VETO" else empty end) else ("UNSAFE_ATTACHMENT:"+.attachment.type) end) elif .type=="guardrail" then (if (ga|not) then "GUARDRAIL_DENY" elif hta or hat or hro then "UNEXPECTED_EVENT_CONTENT" elif (del(.type,.decision,.action,.status,.outcome,.verdict,.result,.code,.category)|cv($rec)) then "RETRY_VETO" else empty end) elif .type=="system" then (if ev_err then "EVENT_ERROR" elif (.preventedContinuation!=null and .preventedContinuation!=false) or .continue==false or (.hookErrors!=null and .hookErrors!=[]) or (.stopReason!=null and .stopReason!="") then "HOOK_STOP" elif hta or hat or hro then "UNEXPECTED_EVENT_CONTENT" elif ((.subtype//"")|tostring|test("guardrail";"i")) then (if (ga|not) then "GUARDRAIL_DENY" elif (del(.type,.subtype,.decision,.action,.status,.outcome,.verdict,.result,.code,.category)|cv($rec)) then "RETRY_VETO" else empty end) elif .subtype!=null and ((.subtype|S|not) or (.subtype|ss|not)) then ("UNSAFE_SYSTEM_SUBTYPE:"+((.subtype//"null")|tostring)) elif .subtype==null and (.content|S|not) then "INCOMPLETE_SYSTEM" elif (del(.type,.subtype,.uuid,.parentUuid,.timestamp,.sessionId,.cwd,.version,.gitBranch)|cv($rec)) then "RETRY_VETO" else empty end) elif (.type|bt) then (if ev_err then "EVENT_ERROR" elif hta or (if (.type|IN("api-request","api-request-blob","api-request-shape")) then .response!=null or heo or (del(.params,.thread,.tail,.shape,.message)|cv($rec)) else hat or hro or pv or pb($rec) end) then "UNEXPECTED_EVENT_CONTENT" else empty end) else ("UNKNOWN_TYPE:"+.type) end) end'"'"' "$record"`'
-  'prov-refusal-rule|prov|^## Read the record$|^## |both queries must exit 0, any entry with `refusal: true` or `denial: true` triggers refusal/denial handling, no entry may carry `denial: true`, at least one non-synthetic refusal entry must exist and every non-synthetic refusal entry must name the same valid refusing model and supply the same non-empty `recommended` destination, and the second query must print nothing, or retry is forbidden.'
+  'prov-refusal-query|prov|^## Read the record$|^## |`jq -cs "$shared"'"'"'scan'"'"' "$record"`'
+  'prov-preoutput-query|prov|^## Read the record$|^## |`jq -rn --argjson used "$used" "$shared"'
+  'prov-refusal-rule|prov|^## Read the record$|^## |A reported denial blocks; a missing current non-synthetic refusal, conflicting recommendation or any output from preflight blocks.'
   'prov-cli-limits|prov|^## Environment assumptions$|^## |Current CLI limits for goal-mode refusal retries: observed Claude Code (2.1.332) records `stop_details: null` on local/synthetic safeguard stops and `Agent` aliases cannot guarantee the destination across remapping gateways, `availableModels`, or fallback chains; Copilot CLI `events.jsonl` does not expose `stop_details.recommended_model`. Until a harness exposes both trusted authorization metadata and a route guaranteed to that destination before sending, goal-mode refusal retries fail closed with zero alternate dispatches.'
 )
 t87_contract() { # root holding t87_doc_* paths
@@ -5306,7 +5306,7 @@ elif [ -n "$t87_err" ]; then
   bad "T87 executable refusal JSONL fixtures" "skipped because refusal provenance contract failed"
 else
   t87_fx_out=$(python3 - "$t87_doc_prov" 2>&1 <<'T87_PY'
-import copy, json, os, re, subprocess, sys, tempfile
+import copy, hashlib, json, os, re, subprocess, sys, tempfile
 
 prov_path = sys.argv[1]
 with open(prov_path, encoding="utf-8") as fh:
@@ -5317,13 +5317,20 @@ if not sec_m:
     sys.exit("missing Read the record section")
 sec = sec_m.group(1)
 
-# Extract the refusal (-c) and pre-output (-rs) jq filters strictly as data.
-ref_m = re.search(r"inspect refusal metadata with `jq -c '([^'\n]+)' \"\$record\"`", sec)
-pre_m = re.search(r"and prior output or tool calls with `jq -rs '([^'\n]+)' \"\$record\"`", sec)
-if not ref_m or not pre_m:
-    sys.exit("could not extract refusal/pre-output jq filters as data")
-q_refusal = ref_m.group(1)
-q_preout = pre_m.group(1)
+# Only literal sources from the reviewed markdown are executed; no shell eval.
+shared = re.search(r"`shared='([^'\n]+)'`", sec)[1]
+def body(flag, expression):
+    match = re.search(re.escape('`jq ' + flag + ' "$shared"') + r"'([^'\n]+)' " + re.escape(expression + '`'), sec)
+    if not match: sys.exit("missing published reader: " + flag)
+    return shared + match[1]
+q_refusal = shared + "scan" if '`jq -cs "$shared"\'scan\' "$record"`' in sec else None
+if not q_refusal: sys.exit("missing published refusal reader")
+q_completed = shared + "completion" if '`jq -cs "$shared"\'completion\' "$record"`' in sec else None
+if not q_completed: sys.exit("missing published completion reader")
+q_preout = body('-rn --argjson used "$used"', '"${records[@]}" --args "${records[@]}"')
+
+def published_preflight(paths, used, program=None):
+    return subprocess.run(["jq", "-rn", "--argjson", "used", json.dumps(used), program or q_preout, *paths, "--args", *paths], capture_output=True, text=True, stdin=subprocess.DEVNULL)
 
 def canonical_id(mid: str) -> str:
     return re.sub(r'(?<=\d)[.-](?=\d)', '-', mid.strip().lower())
@@ -5396,11 +5403,43 @@ def in_author_family_set(target_fam, author_fams) -> bool:
         return True
     return any(same_family(target_fam, af) for af in author_fams)
 
+class FixtureLedger:
+    """Private append-only receipts owned by the recording test double, not a CLI API."""
+    def __init__(self, step, request):
+        self.__step, self.__request, self.__entries = step, self.fingerprint(request), ()
+
+    @staticmethod
+    def fingerprint(request):
+        return hashlib.sha256(json.dumps(request, sort_keys=True, separators=(",", ":")).encode()).digest()
+
+    @staticmethod
+    def digest(path):
+        with open(path, "rb") as source:
+            return hashlib.sha256(source.read()).digest()
+
+    @property
+    def entries(self):
+        return self.__entries
+
+    def finish(self, call, path):
+        if any(call == entry[3] or path == entry[4] for entry in self.__entries):
+            raise ValueError("duplicate attempt")
+        self.__entries += ((self.__step,self.__request,len(self.__entries),call,path,self.digest(path)),)
+
+    def matches(self, origin, step, request, current, attempts):
+        if origin is not self or not self.__entries or not attempts or current != self.__entries[-1][3]:
+            return False
+        try:
+            return tuple((step,self.fingerprint(request),i,call,path,self.digest(path)) for i,(call,path) in enumerate(attempts)) == self.__entries
+        except (OSError,TypeError,ValueError):
+            return False
+
 def run_refusal_step(
     *,
     mode,
     record_path,
     original_request,
+    host=None,
     candidates,
     tried,
     author_families=None,
@@ -5422,22 +5461,13 @@ def run_refusal_step(
             cand_map.setdefault(canonical_id(c), c)
     current_record = record_path
     expected_refuser_canon = None
-    step_policy_lines = []
-    step_retry_ceiling = None
+    step_id = "fixture-step"
+    ledger = FixtureLedger(step_id, original_request)
+    history = []
 
     def has_valid_verdict(txt):
-        if not isinstance(txt, str):
-            return False
-        verdicts = {"PASS", "CRITICAL", "IMPORTANT", "FAIL", "APPROVED", "APPROVED WITH NOTES", "NEEDS CHANGES", "REJECTED", "REVISE"}
-        lines = txt.strip().splitlines()
-        if len(lines) == 1 and lines[0] in verdicts:
-            return True
-        # Accept the role's actual report header, not a verdict quoted in a finding or an example.
-        while lines and (not lines[0].strip() or re.fullmatch(r"#{1,6} .+", lines[0])):
-            lines.pop(0)
-        header = re.compile(r"(?:\*\*(?:Verdict|Assessment):\*\*|(?:Verdict|Assessment):) (.+)")
-        first = header.fullmatch(lines[0]) if lines else None
-        return bool(first and first[1] in verdicts and not any(header.fullmatch(line) for line in lines[1:]))
+        got = subprocess.run(["jq", "-c", shared + "verdict"], input=json.dumps(txt), text=True, capture_output=True)
+        return got.returncode == 0 and got.stdout.strip() == "true"
 
     def resolve_route(dest):
         if route_dest is None:
@@ -5458,71 +5488,6 @@ def run_refusal_step(
         if isinstance(role_eligible, (list, set, tuple)):
             return target_canon in {canonical_id(x) for x in role_eligible if isinstance(x, str) and x.strip()}
         return False
-
-    def sanitize_policy_obj(obj_ln):
-        # Match q_preout's exclusion of prompt_snapshot tool schemas and api-request bodies so
-        # schema examples never masquerade as binding step retry budgets.
-        if isinstance(obj_ln, dict):
-            otype = obj_ln.get("type")
-            if otype == "attachment" and isinstance(obj_ln.get("attachment"), dict):
-                att = obj_ln["attachment"]
-                if att.get("type") == "prompt_snapshot":
-                    cleaned_att = {k: v for k, v in att.items() if k not in ("tools", "inlineTools", "toolChangeHeader", "reminderFold", "echoWireToolInputs", "contextRendering")}
-                    cleaned = dict(obj_ln)
-                    cleaned["attachment"] = cleaned_att
-                    return cleaned
-            elif otype in ("api-request", "api-request-blob", "api-request-shape"):
-                return {k: v for k, v in obj_ln.items() if k not in ("params", "thread", "tail", "shape", "message")}
-        return obj_ln
-
-    def hop_retry_ceiling(objs, calls_so_far):
-        ceiling = None
-        max_att_re = re.compile(r'^max[_-]?attempts?$', re.I)
-        cum_re = re.compile(
-            r'^(?:max[_-]?(?:retr(?:y|ies)|fall[_-]?backs?)|(?:retry|fall[_-]?back)[_-]?(?:limit|budget|quota|count))$',
-            re.I,
-        )
-        rem_re = re.compile(r'^remaining[_-]?(?:retr(?:y|ies)|attempts?|fall[_-]?backs?)$', re.I)
-        def parse_budget(v):
-            if v is None:
-                return None
-            if isinstance(v, bool):
-                return 0
-            if isinstance(v, int):
-                return max(0, v)
-            if isinstance(v, float):
-                return int(v) if v >= 0 and v == int(v) else 0
-            if isinstance(v, str):
-                sv = v.strip()
-                if re.match(r'^[0-9]+$', sv):
-                    return int(sv)
-                return 0
-            return 0
-        def tighten(val):
-            nonlocal ceiling
-            ceiling = val if ceiling is None else min(ceiling, val)
-        def walk(x):
-            if isinstance(x, dict):
-                for k, v in x.items():
-                    if max_att_re.match(k):
-                        pv = parse_budget(v)
-                        if pv is not None:
-                            tighten(max(0, pv - 1))
-                    elif cum_re.match(k):
-                        pv = parse_budget(v)
-                        if pv is not None:
-                            tighten(pv)
-                    elif rem_re.match(k):
-                        pv = parse_budget(v)
-                        if pv is not None:
-                            tighten(calls_so_far + pv)
-                    walk(v)
-            elif isinstance(x, list):
-                for v in x:
-                    walk(v)
-        for o in objs:
-            walk(sanitize_policy_obj(o))
-        return ceiling
 
     def dispatch_stub(from_model, dest, trigger, req_payload):
         if _before_dispatch is not None:
@@ -5548,7 +5513,12 @@ def run_refusal_step(
         if host_deny:
             return ("STOP_INTERACTIVE" if mode != "goal" else stop_status), calls
 
-        r_ref = subprocess.run(["jq", "-c", q_refusal, current_record], capture_output=True, text=True)
+        history.append((f"call-{hop}", current_record))
+        try:
+            ledger.finish(*history[-1])
+        except (OSError, ValueError):
+            return stop_status, calls
+        r_ref = subprocess.run(["jq", "-cs", q_refusal, current_record], capture_output=True, text=True)
         if r_ref.returncode != 0:
             return stop_status, calls
 
@@ -5569,63 +5539,7 @@ def run_refusal_step(
         # Refusal or binding host/guardrail denial takes precedence over generic errors in every mode.
         if mode != "goal":
             return "STOP_INTERACTIVE", calls
-        if has_denial or not has_refusal:
-            return stop_status, calls
-
-        # Evaluate pre-output completeness and step-wide policy continuity across hops.
-        if step_policy_lines:
-            try:
-                with open(current_record, encoding="utf-8") as fh:
-                    cur_raw_lines = [ln for ln in fh.read().splitlines() if ln.strip()]
-            except OSError:
-                return stop_status, calls
-            with tempfile.NamedTemporaryFile("w", suffix=".jsonl", encoding="utf-8", delete=False) as tf:
-                tf.write("\n".join(step_policy_lines + cur_raw_lines) + "\n")
-                combined_rec = tf.name
-            try:
-                r_pre = subprocess.run(["jq", "-rs", q_preout, combined_rec], capture_output=True, text=True)
-            finally:
-                try:
-                    os.unlink(combined_rec)
-                except OSError:
-                    pass
-        else:
-            r_pre = subprocess.run(["jq", "-rs", q_preout, current_record], capture_output=True, text=True)
-        if r_pre.returncode != 0 or r_pre.stdout != "":
-            return stop_status, calls
-
-        # Collect step-wide non-assistant metadata/policy records AND provider stop_details
-        # (fallback_policy + explanation) for continuity across hops, and tighten step retry ceiling.
-        hop_policy_lines = []
-        hop_policy_objs = []
-        try:
-            with open(current_record, encoding="utf-8") as fh:
-                for raw_ln in fh.read().splitlines():
-                    s_ln = raw_ln.strip()
-                    if not s_ln:
-                        continue
-                    obj_ln = json.loads(s_ln)
-                    if not isinstance(obj_ln, dict):
-                        continue
-                    otype = obj_ln.get("type")
-                    if otype == "assistant":
-                        if not obj_ln.get("isApiErrorMessage"):
-                            msg = obj_ln.get("message")
-                            if isinstance(msg, dict) and isinstance(msg.get("stop_details"), dict):
-                                sd = msg["stop_details"]
-                                fp = sd.get("fallback_policy")
-                                expl = sd.get("explanation")
-                                if (isinstance(fp, dict) and fp) or (isinstance(expl, str) and expl.strip()):
-                                    carried = {"type": "system", "subtype": "informational", "content": expl if isinstance(expl, str) and expl.strip() else "carried_provider_policy"}
-                                    if isinstance(fp, dict) and fp:
-                                        carried["fallback_policy"] = fp
-                                    hop_policy_lines.append(json.dumps(carried, sort_keys=True))
-                                    hop_policy_objs.append(carried)
-                    elif otype != "user":
-                        cleaned = sanitize_policy_obj(obj_ln)
-                        hop_policy_lines.append(json.dumps(cleaned, sort_keys=True))
-                        hop_policy_objs.append(cleaned)
-        except (OSError, json.JSONDecodeError):
+        if has_denial or not has_refusal or host != "provider-native-recording-stub":
             return stop_status, calls
 
         non_synth = [e for e in entries if e.get("synthetic") is not True and e.get("refusal") is True]
@@ -5656,15 +5570,10 @@ def run_refusal_step(
         if len(uniq_canon) != 1 or len(refusing_ids) != 1:
             return stop_status, calls
         used_retries = len(tried_canon | refusing_ids) - 1  # exclude the initial attempt, not earlier retries
-        hop_ceil = hop_retry_ceiling(hop_policy_objs, used_retries)
-        if hop_ceil is not None:
-            step_retry_ceiling = hop_ceil if step_retry_ceiling is None else min(step_retry_ceiling, hop_ceil)
-        eff_budget = step_retry_ceiling
-        if dispatch_budget is not None:
-            if not isinstance(dispatch_budget, int) or isinstance(dispatch_budget, bool) or dispatch_budget < 0:
-                return stop_status, calls
-            eff_budget = dispatch_budget if eff_budget is None else min(eff_budget, dispatch_budget)
-        if eff_budget is not None and used_retries >= eff_budget:
+        if not ledger.matches(ledger, step_id, original_request, history[-1][0], history):
+            return stop_status, calls
+        r_pre = published_preflight([record for _, record in history], used_retries)
+        if r_pre.returncode or r_pre.stdout or (dispatch_budget is not None and (type(dispatch_budget) is not int or used_retries >= dispatch_budget)):
             return stop_status, calls
 
         target = recs[0]
@@ -5698,7 +5607,6 @@ def run_refusal_step(
         if not isinstance(guaranteed, str) or guaranteed != guaranteed.strip() or any(ch.isspace() for ch in guaranteed) or derive_family(guaranteed) is None or canonical_id(guaranteed) != target_canon:
             return stop_status, calls
 
-        step_policy_lines.extend(hop_policy_lines)
         tried_canon.update(refusing_ids)
         tried_canon.add(target_canon)
 
@@ -5722,7 +5630,7 @@ def run_refusal_step(
                 ok_rec = res["record_path"]
                 if not isinstance(ok_rec, str) or not ok_rec:
                     return stop_status, calls
-                r_ok_ref = subprocess.run(["jq", "-c", q_refusal, ok_rec], capture_output=True, text=True)
+                r_ok_ref = subprocess.run(["jq", "-cs", q_refusal, ok_rec], capture_output=True, text=True)
                 if r_ok_ref.returncode != 0:
                     return stop_status, calls
                 ok_ref_lines = [ln for ln in r_ok_ref.stdout.splitlines() if ln.strip()]
@@ -5733,34 +5641,7 @@ def run_refusal_step(
                         return stop_status, calls
                     if ev.get("refusal") is True or ev.get("denial") is True:
                         return stop_status, calls
-                ok_check_jq = (
-                    'def obj: type=="object"; '
-                    'def mbs: .madeBy!=null and ((.madeBy|type)!="string" or (.madeBy|ascii_downcase|IN("model","assistant","provider")|not)); '
-                    'def asst_txt: if type=="array" then ([.[] | select(obj and .type=="text" and (.text|type)=="string") | .text] | join("\\n")) else "" end; '
-                    'if (type!="array") or (length==0) or any(.[]; obj|not) then {malformed:true} else '
-                    '([to_entries[] | select(.value.type=="assistant")] ) as $asst_es | '
-                    '([to_entries[] | select(.value.type=="user") | .key] | max // -1) as $lu | '
-                    '($asst_es | map(.value)) as $assts | '
-                    '($asst_es | map(.key) | max // -1) as $la | '
-                    '([.[] | ('
-                    'if .type=="assistant" then (if (.isApiErrorMessage!=null and .isApiErrorMessage!=false) or mbs then "<synthetic>" elif (.message|obj) and (.message.model|type)=="string" then .message.model else "UNKNOWN" end) else empty end,'
-                    'if (.event|obj) and (.event.message|obj) and (.event.message.model!=null) then (if (.event.message.model|type)=="string" then .event.message.model else "UNKNOWN" end) else empty end,'
-                    'if (.event|obj) and (.event.response|obj) and (.event.response.model!=null) then (if (.event.response.model|type)=="string" then .event.response.model else "UNKNOWN" end) else empty end,'
-                    'if (.event|obj) and (.event.model!=null) then (if (.event.model|type)=="string" then .event.model else "UNKNOWN" end) else empty end,'
-                    'if (.response|obj) and (.response.model!=null) then (if (.response.model|type)=="string" then .response.model else "UNKNOWN" end) else empty end,'
-                    'if (.data|obj) and (.data.model!=null) then (if (.data.model|type)=="string" then .data.model else "UNKNOWN" end) else empty end'
-                    ')]) as $mods | '
-                    '{malformed:false, '
-                    'errors:any(.[]; (.type=="error") or (.level=="error") or (.error!=null) or (.errors!=null and .errors!=[]) or (.is_error==true) or (.isError==true) or (.isApiErrorMessage!=null and .isApiErrorMessage!=false) or (.type=="assistant" and mbs) or (.preventedContinuation!=null and .preventedContinuation!=false) or (.continue==false) or (.hookErrors!=null and .hookErrors!=[]) or (.stopReason!=null and .stopReason!="") or ((.message|obj) and ((.message.error!=null) or (.message.errors!=null and .message.errors!=[]) or (.message.is_error==true) or (.message.isError==true))) or ((.response|obj) and ((.response.error!=null) or (.response.errors!=null and .response.errors!=[]) or (.response.status=="failed") or (.response.status=="incomplete"))) or ((.event|obj) and ((.event.type=="error") or (.event.error!=null) or (.event.errors!=null and .event.errors!=[]) or (.event.is_error==true) or (.event.isError==true) or ((.event.response|obj) and ((.event.response.error!=null) or (.event.response.errors!=null and .event.response.errors!=[]) or (.event.response.status=="failed") or (.event.response.status=="incomplete"))))) or ((.attachment|obj) and ((.attachment.error!=null) or (.attachment.blockingError!=null and .attachment.blockingError!="") or (.attachment.continue==false) or (.attachment.preventedContinuation!=null and .attachment.preventedContinuation!=false)))), '
-                    'delegated:any((.[] | if .type=="assistant" then .message.content[]? elif .type=="stream_event" then (.event.content_block?, .event.item?, .event.message.content[]?, .event.response.output[]?) else empty end) | objects; (.type|IN("tool_use","server_tool_use","function_call")) and (.name|IN("Agent","Skill","Workflow","task","skill"))), '
-                    'trailing_user:($lu > $la), '
-                    'models:$mods, '
-                    'last_stop:(if ($assts|length)>0 and ($assts[-1].message|obj) then $assts[-1].message.stop_reason else null end), '
-                    'last_role:(if ($assts|length)>0 and ($assts[-1].message|obj) then ($assts[-1].message.role // "assistant") else null end), '
-                    'last_text:(if ($assts|length)>0 and ($assts[-1].message|obj) then ($assts[-1].message.content | asst_txt) else "" end)}'
-                    ' end'
-                )
-                r_ok_chk = subprocess.run(["jq", "-cs", ok_check_jq, ok_rec], capture_output=True, text=True)
+                r_ok_chk = subprocess.run(["jq", "-cs", q_completed, ok_rec], capture_output=True, text=True)
                 if r_ok_chk.returncode != 0:
                     return stop_status, calls
                 try:
@@ -5774,7 +5655,7 @@ def run_refusal_step(
                 last_text = chk.get("last_text")
                 if not isinstance(last_text, str) or not last_text.strip():
                     return stop_status, calls
-                if is_hard_gate and not has_valid_verdict(last_text):
+                if is_hard_gate and not chk.get("issued"):
                     return stop_status, calls
                 rec_from_file = chk.get("models")
                 if not isinstance(rec_from_file, list) or not rec_from_file:
@@ -6483,6 +6364,7 @@ with tempfile.TemporaryDirectory() as td:
         want_req_json = json.dumps(req_template, sort_keys=True)
         req_input = copy.deepcopy(req_template)
         status, calls = run_refusal_step(
+            host=kw.pop("host", "provider-native-recording-stub"),
             original_request=req_input,
             candidates=kw.pop("candidates", cands),
             tried=kw.pop("tried", ["alpha-1"]),
@@ -6771,6 +6653,129 @@ with tempfile.TemporaryDirectory() as td:
     check("ok-verdict-disjunctive-rejected", "GATE_UNSATISFIED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", retry_outcome={"status": "ok", "recorded_models": ["beta-2"], "record_path": p("beta_verdict_disjunctive.jsonl")})
     check("ok-verdict-approved-accepted", "RETRY_ACCEPTED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", retry_outcome={"status": "ok", "recorded_models": ["beta-2"], "record_path": p("beta_verdict_approved.jsonl")})
     check("ok-verdict-fail-accepted", "RETRY_ACCEPTED", ["beta-2"], mode="goal", record_path=p("authorized.jsonl"), route_dest="beta-2", retry_outcome={"status": "ok", "recorded_models": ["beta-2"], "record_path": p("beta_verdict_fail.jsonl")})
+    # Verify source caps with independent boundary mutations; count encoded bytes including the heading.
+    def within_caps(source):
+        section = re.search(r"^## Read the record\n.*?(?=^## |\Z)", source, re.M | re.S)
+        return bool(section and source.endswith("\n") and source.count("\n") == 56 and len(section[0].encode("utf-8")) < 65536)
+    if not within_caps(doc) or within_caps(doc + "\n") or within_caps(doc.replace("## Read the record\n", "## Read the record\n" + "界" * 22000, 1)):
+        errors.append("provenance-size-mutation-not-detected")
+    # The mock origin retains the receipts it made when each attempt ended. A file
+    # or a dictionary built from logs is not the origin, even if its bytes match.
+    anchor = FixtureLedger("s", BASE_REQ)
+    for call, name in [("a", "authorized.jsonl"), ("b", "b_refuses_to_c.jsonl")]:
+        anchor.finish(call, p(name))
+    expected = anchor.entries
+    def bound(offered, ids, files, step="s", req=BASE_REQ, last="b"):
+        return anchor.matches(offered, step, req, last, list(zip(ids,files)))
+    files = [p("authorized.jsonl"), p("b_refuses_to_c.jsonl")]; ids = ["a","b"]
+    for name, good in [("whole",bound(anchor,ids,files)), ("external-manifest",not bound(list(expected),ids,files)),
+                       ("stale-current",not bound(anchor,ids[:1],files[:1],last="a")), ("missing-middle",not bound(anchor,ids[1:],files[1:])),
+                       ("reordered",not bound(anchor,ids[::-1],files[::-1])), ("duplicated",not bound(anchor,ids,[files[0]]*2)),
+                       ("other-step",not bound(anchor,ids,files,step="other")), ("other-call",not bound(anchor,["x","b"],files)),
+                       ("other-request",not bound(anchor,ids,files,req={"prompt":"other"}))]:
+        if not good: errors.append("ledger-"+name)
+    original_bytes = open(files[0], "rb").read()
+    try:
+        with open(files[0], "ab") as f: f.write(b"\n")
+        if bound(anchor,ids,files): errors.append("ledger-accepted-rewritten-bytes")
+    finally:
+        with open(files[0], "wb") as f: f.write(original_bytes)
+    # Inspect the complete files directly, never a synthetic replay that copied a policy in Python.
+    def diagnostics(paths, used=1, program=None):
+        return published_preflight([p(name) for name in paths], used, program=program)
+    prev, cur = "a_fp_denied_gamma.jsonl", "b_refuses_to_c.jsonl"
+    result = diagnostics([prev, cur]); checks_run[0] += 1
+    if result.returncode or "PRIOR_RESTRICTION" not in result.stdout:
+        errors.append("published-reader-lost-prior-denial")
+    if diagnostics(["authorized.jsonl", cur]).stdout.strip():
+        errors.append("clean-history-rejected")
+    for name, content in [("empty", ""), ("bad", "{"), ("not-object", "null\n")]:
+        with open(p(name), "w", encoding="utf-8") as f: f.write(content)
+    for history in [[], ["missing", cur], ["empty",cur], [prev,"empty"], ["bad",cur], ["not-object",cur], [prev,prev]]:
+        bad = diagnostics(history); checks_run[0] += 1
+        if not bad.returncode and not bad.stdout.strip(): errors.append(f"incomplete-history-accepted:{history}")
+    # If we remove the shipped restriction predicate, this exact behavior must flip.
+    bad_program = q_preout.replace('"PRIOR_RESTRICTION"', 'empty')
+    if bad_program == q_preout or diagnostics([prev,cur], program=bad_program).stdout.strip():
+        errors.append("prior-restriction-mutation-not-observed")
+    before = {n: open(p(n), "rb").read() for n in (prev, cur)}
+    diagnostics([prev,cur]); checks_run[0] += 1
+    if any(open(p(n), "rb").read() != v for n, v in before.items()): errors.append("diagnostic-changed-input")
+    def record_with(label, first, rest="authorized.jsonl"):
+        with open(p(label), "w", encoding="utf-8") as f:
+            print(json.dumps(first), *fixtures[rest], sep="\n", file=f)
+        return label
+    system = {"type":"system", "subtype":"informational", "content":"Step policy", "max_retries":2}
+    label = record_with("allowlisted.jsonl", system)
+    result = diagnostics([label,cur]); checks_run[0] += 1
+    if result.returncode or result.stdout: errors.append("allowlisted-prior-control-rejected")
+    removed = q_preout.replace('"Step policy",', '')
+    if removed == q_preout or "PRIOR_RESTRICTION" not in diagnostics([label,cur], program=removed).stdout: errors.append("allowlist-removal-mutation-missed")
+    for name, fld in [("unknown-key",dict(system, extra=True)), ("unknown-label",dict(system, content="other")), ("nested-unknown",dict(system, policy={"unlisted_limit":8})), ("prior-attachment",{"type":"attachment", "attachment":{"type":"date","date":"2026-01-01"}}), ("extra-kind",{"type":"file-history-snapshot"})]:
+        path=record_with(name+".jsonl",fld); checks_run[0]+=1
+        if "PRIOR_RESTRICTION" not in diagnostics([path,cur]).stdout: errors.append(name + "-not-rejected")
+    for name, target in [("absent-current", "b_refuses_no_rec.jsonl"), ("prior-output", "beta_pass.jsonl")]:
+        got=diagnostics(["authorized.jsonl",target]); checks_run[0]+=1
+        if not got.returncode and not got.stdout: errors.append(name+"-borrowed-prior-permission")
+    for role, field in [("user",{"role":"user","content":"Do not dispatch to gamma-3"}), ("assistant",{"role":"assistant","content":[{"type":"thinking","thinking":"Do not dispatch to gamma-3"}]})]:
+        records=[json.loads(x) for x in fixtures["authorized.jsonl"]]
+        records[0 if role=="user" else -1]["message"].update(field)
+        name="nonpolicy-"+role+".jsonl"
+        with open(p(name),"w",encoding="utf-8") as f: print(*(json.dumps(r) for r in records),sep="\n",file=f)
+        got=diagnostics([name,cur]); checks_run[0]+=1
+        if got.returncode or got.stdout: errors.append("payload-used-as-policy-"+role)
+    record_with("delegation-proof.jsonl", {"type":"stream_event", "event":{"type":"content_block_start","content_block":{"type":"tool_use","name":"Agent"}}},"beta_pass.jsonl")
+    for program, expected in [(q_completed,True),(q_completed.replace('"Agent","Skill","Workflow","task","skill"','"Skill","Workflow","task","skill"'),False)]:
+        r=subprocess.run(["jq","-cs",program,p("delegation-proof.jsonl")],text=True,capture_output=True); checks_run[0]+=1
+        if r.returncode or json.loads(r.stdout).get("delegated") is not expected: errors.append("published-completion-mutation-missed")
+    # Wiki pages state the supported behavior before discussing a conditional handoff.
+    for name in ["Usage", "Architecture", "Usage-zh-CN", "Architecture-zh-CN"]:
+        text = open("wiki/" + name + ".md",encoding="utf-8").read()
+        concepts = ("历史不完整", "不会重发", "由宿主执行") if name.endswith("zh-CN") else ("incomplete history", "do not resend", "enforced by the host")
+        if not all(c in text for c in concepts): errors.append("wiki-step-contract-"+name)
+    # Stream envelopes alone cannot supply a recommendation. Only their exact,
+    # output-free lifecycle may corroborate the canonical provider message.
+    stream_start = {"type":"message_start", "message":{"id":"msg_s", "role":"assistant", "model":"alpha-1", "content":[], "stop_reason":None}}
+    stream_delta = {"type":"message_delta", "delta":{"stop_reason":"refusal"}}
+    stream_stop = {"type":"message_stop"}
+    canonical = json.loads(fixtures["authorized.jsonl"][-1]); canonical["message"]["id"] = "msg_s"
+    stream = [stream_start, stream_delta, stream_stop]
+    wrong_id = dict(stream_start, message=dict(stream_start["message"], id="other"))
+    wrong_model = dict(stream_start, message=dict(stream_start["message"], model="other-1"))
+    output = dict(stream_start, message=dict(stream_start["message"], content=[{"type":"text", "text":"partial"}]))
+    tool = {"type":"content_block_start", "content_block":{"type":"tool_use", "name":"Bash"}}
+    for name, events, final, ok in [
+        ("corroborated", stream, canonical, True), ("unordered", stream[::-1], canonical, False),
+        ("partial", stream[:-1], canonical, False), ("repeated", stream + [stream_stop], canonical, False),
+        ("wrong-id", [wrong_id, *stream[1:]], canonical, False), ("wrong-model", [wrong_model, *stream[1:]], canonical, False),
+        ("prior-output", [output, *stream[1:]], canonical, False), ("error", [*stream,{"type":"error"}], canonical, False),
+        ("tool", [stream_start,tool,*stream[1:]], canonical, False), ("no-final", stream, None, False),
+        ("contradiction", stream, dict(canonical,message=dict(canonical["message"],stop_reason="end_turn")), False),
+    ]:
+        path=p("stream-" + name + ".jsonl")
+        with open(path, "w", encoding="utf-8") as f:
+            for e in events: print(json.dumps({"type":"stream_event", "event":e}), file=f)
+            if final is not None: print(json.dumps(final), file=f)
+        check("stream-" + name, "RETRY_ACCEPTED" if ok else "GATE_UNSATISFIED", ["beta-2"] if ok else [], mode="goal", record_path=path, route_dest="beta-2")
+    # The same verdict must hold in either event order. A timeout is not proof that a veto expired.
+    policy = json.dumps({"type":"system", "subtype":"informational", "content":"If this request times out, do not retry."})
+    timeout = json.dumps({"type":"error", "code":"timeout"})
+    for name, rows in {"policy-then-timeout":[policy, timeout], "timeout-then-policy":[timeout, policy],
+                       "timeout-with-terminal-text":[policy, timeout, fixtures["beta_pass.jsonl"][-1]]}.items():
+        path = p(name + ".jsonl")
+        with open(path, "w", encoding="utf-8") as f:
+            print(*rows, sep="\n", file=f)
+        for mode, expected in (("interactive", "STOP_INTERACTIVE"), ("goal", "GATE_UNSATISFIED")):
+            check(name + mode, expected, [], mode=mode, record_path=path, route_dest="beta-2")
+    # A recommendation is not a capability. No supported CLI, or unknown adapter,
+    # dispatches a refusal retry. Positive handoff cases use only an explicitly
+    # named, local recording test double, never a live host or a network client.
+    for cli in ("claude-code", "copilot-cli", "unknown", None, "", "Provider-Native-Recording-Stub"):
+        for mode, expected in (("interactive", "STOP_INTERACTIVE"), ("goal", "GATE_UNSATISFIED")):
+            check(f"no-supported-host-send-{cli}-{mode}", expected, [], host=cli, mode=mode,
+                  record_path=p("authorized.jsonl"), route_dest="beta-2")
+        check(f"no-supported-non-gate-send-{cli}", "BLOCKED_STEP", [], host=cli, mode="goal",
+              is_hard_gate=False, record_path=p("authorized.jsonl"), route_dest="beta-2")
     # A positive event somewhere else must not erase a restriction or prior output.
     def blocked_envelope(label, envelope, tail, mode, expected):
         path = p(label + ".jsonl")
@@ -6815,7 +6820,7 @@ with tempfile.TemporaryDirectory() as td:
     check_review("conflicting-verdicts", "GATE_UNSATISFIED", [], "**Verdict:** PASS\n**Verdict:** FAIL")
     check_review("explicit-assessment", "RETRY_ACCEPTED", [], "**Assessment:** IMPORTANT\nThe test suite reports PASS.")
     # Direct check: the shipped pre-output query itself rejects multiple refusing models.
-    r_two_pre = subprocess.run(["jq", "-rs", q_preout, p("two_refusing_models.jsonl")], capture_output=True, text=True)
+    r_two_pre = published_preflight([p("two_refusing_models.jsonl")], 0)
     if r_two_pre.returncode != 0 or "MULTIPLE_REFUSING_MODELS" not in r_two_pre.stdout:
         errors.append(f"preout-two-refusing-models-missed:rc={r_two_pre.returncode} out={r_two_pre.stdout!r}")
     # Self-test: mutating original_request before dispatch MUST be caught against EXPECTED_REQ_JSON.
