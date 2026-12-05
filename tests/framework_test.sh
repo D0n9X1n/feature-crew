@@ -819,14 +819,15 @@ t32_calls=$(git grep -cF "reviewer record's tool calls" -- '*.md' 2>/dev/null | 
 # The delegated-reviewer predicate is stated once, in the canonical rule; other docs link to it.
 t32_pred=$(git grep -cF '`Agent`, `Skill`, or `Workflow`' -- '*.md' 2>/dev/null | awk -F: '{ n += $NF } END { print n + 0 }')
 [ "$t32_pred" = "1" ] || t32_err="$t32_err reviewer-delegation-predicate-stated-${t32_pred}-times"
-# Each selector clause is pinned literally, so rewriting one (a refusal sent
-# to another model, a verdict re-dispatched, a lost family requirement) fails
+# Each selector clause is pinned literally, so rewriting one (an unauthorized
+# refusal rerouted, a verdict re-dispatched, a lost family requirement) fails
 # its own check, not just a regex. Candidates come only from local model lists
-# and APIs; no model is named (#83). Failover is for infrastructure, never for
-# a verdict or a safety refusal (#84).
+# and APIs; no model is named (#83). Refusal handling distinguishes interactive
+# stop from active goal-mode provider-authorized, route-guaranteed retry (#84, #88).
 t32_pair_labels=(
   build-candidates candidate-sources request-own-way candidates-recorded no-outside-candidate
-  record-before-verdict failover-next-candidate verified-verdict-stands safety-refusal-stops
+  record-before-verdict failover-next-candidate verified-verdict-stands
+  refusal-precedence refusal-interactive-stops refusal-goal-authorized refusal-otherwise-stops
   alias-scope
 )
 t32_pair_rules=(
@@ -838,7 +839,10 @@ t32_pair_rules=(
   'The record is checked before any verdict counts.'
   'If the selected model is unavailable, errors, hits a usage or rate limit, or its record fails the checks below, its verdict is not counted; dispatch the next candidate outside the author family set and record the substitution.'
   'A verified verdict stands; never re-dispatch to change it.'
-  'A provider safety refusal stops the step and is reported; never reroute it to another model.'
+  'A provider safety, safeguard, or content-filter refusal takes precedence over generic errors or incomplete records in every mode and never falls through to generic error failover.'
+  'Outside active goal mode (`/goal` or Copilot autopilot) — including an interactive session with "you handle all" — any refusal stops the step and is reported to the human, with zero alternate dispatches.'
+  'In active goal mode, auto-retry the unchanged request once per untried qualifying candidate outside the author family set only when trusted provider metadata explicitly authorizes fallback to that destination, the dispatch route is constrained to that destination before sending, no host or guardrail instruction forbids retrying, and no substantive output or tool effect occurred; record the refusal cause and `from → to`, and verify the replacement'"'"'s recorded model before counting its verdict.'
+  'Otherwise — including a bare filter code, assistant prose, missing metadata, an unguaranteed route, a binding denial, post-output refusal, or exhaustion — stop with `GATE UNSATISFIED` and zero alternate dispatches; never rewrite the prompt to evade a filter.'
   'In Claude Code, use family aliases for requests, not version-specific IDs; other harnesses use their own model names'
 )
 t32_pair_contract() { # selector text
@@ -868,8 +872,12 @@ if [ -z "$t32_pair_out" ]; then
         "got '${t32_mut_out:-<empty>}', want ' ${t32_pair_labels[$t32_i]}'"
     fi
   done
-  # Rewrites that reroute a refusal, re-dispatch a verdict, or freeze the list must fail.
-  for t32_case in 'refusal-rerouted|never reroute it to another model|then dispatch the next candidate|safety-refusal-stops' \
+  # Rewrites that reroute an interactive/unauthorized/unguaranteed refusal,
+  # re-dispatch a verdict, or freeze the list must fail.
+  for t32_case in 'refusal-rerouted-interactive|any refusal stops the step and is reported to the human, with zero alternate dispatches.|any refusal retries on the next candidate.|refusal-interactive-stops' \
+                  'refusal-you-handle-all-retries|including an interactive session with "you handle all"|excluding an interactive session with "you handle all"|refusal-interactive-stops' \
+                  'refusal-route-unguaranteed|the dispatch route is constrained to that destination before sending,|the dispatch route may substitute any alias,|refusal-goal-authorized' \
+                  'refusal-missing-metadata-retries|missing metadata, an unguaranteed route,|only on explicit denial,|refusal-otherwise-stops' \
                   'verdict-redispatched|A verified verdict stands; never re-dispatch to change it.|A verdict may be re-dispatched.|verified-verdict-stands' \
                   'once-per-session|At each gate, build|Only once per session, build|build-candidates'; do
     IFS='|' read -r t32_label t32_from t32_to t32_want <<<"$t32_case"
@@ -4120,26 +4128,358 @@ fi
                    || bad "T84 preview and vote contract" "missing:$t84_err"
 
 # ---------------------------------------------------------------- T85
-# No framework file names a model or model family (#83): candidates come from
-# the session's local lists and APIs, so a named model is a hardcoded pick that
-# goes stale. Tests and the wiki may name models as fixtures or examples.
-# Best-effort alarm, not proof: no regex lists every model name, so a prose
-# pick with an unlisted name can still pass (follow-up #86). The
-# canonical rule and the cross-family review are the real guard.
-t85_names='\b(opus|sonnet|haiku|fable|gpt|gemini|grok|astra|llama|mistral|mixtral|qwen|deepseek|gemma|cohere|phi|nova|jamba|titan|palm|bard|o[0-9])\b|\b(claude|command)-[a-z0-9.-]*[0-9][a-z0-9.-]*|\bcommand-r\b'
-# Structure, not just names: no framework file assigns a model at all, so any
-# `model:` or `"model":` value is a hardcoded pick whatever its name.
+# No framework file names, assigns, or selects a concrete model in prose
+# (#83, #86): candidates come from the session's local lists and APIs.
+# Three layered guards run over framework_files():
+#   1. t85_names: known model/family names (including digit-attached forms like Qwen2.5).
+#   2. t85_assign: structural `model:` / `"model":` key-value assignments.
+#   3. t85_prose_guard: name-independent prose selection scanner (token-shape + role-clause).
+t85_names='\b(opus|sonnet|haiku|fable|gpt|gemini|grok|astra|llama|mistral|mixtral|qwen|deepseek|gemma|cohere|phi|nova|jamba|titan|palm|bard|o[0-9])(\b|[0-9])|\b(claude|command)-[a-z0-9.-]*[0-9][a-z0-9.-]*|\bcommand-r\b'
 t85_assign='("?model"?[[:space:]]*[:=][[:space:]]*[`"'"'"']?[A-Za-z0-9])'
 t85_guard() { # root holding the framework files
   (cd "$1" && framework_files | xargs grep -nE -i "$t85_names|$t85_assign" 2>/dev/null) || true
 }
+t85_prose_guard() { # root holding the framework files; prints "file:line:token:rule" per hit
+  local root="$1" files
+  files=$(cd "$root" && framework_files) || return 2
+  python3 - "$root" $files <<'T85_PY'
+import os, re, sys
+
+root = sys.argv[1]
+paths = sys.argv[2:]
+if not paths:
+    sys.exit("no framework files supplied")
+
+VERBS = r'(?:request|use|prefer|pick|dispatch|select|choose|assign)(?:s|ed|ing)?'
+VERB_RE = re.compile(rf'\b(?P<verb>{VERBS})\b', re.I)
+
+KNOWN_NON_MODEL_SLASH = {
+    'ui/ux', 'cli/api', 'standard/complex', 'websearch/webfetch', 'model/family',
+    'missing/empty', 'missing/unknown', 'family/provenance', 'provider/session',
+    'bug/security', 'cost/complexity', 'panel/review', 'base/head', 'tag/publish',
+    'todo/fixme', 'command/output', 'problem/missing', 'test/unclear', 'web/docs',
+    'it/standard', 'input/output', 'read/write', 'pass/fail', 'light/dark',
+    'author/reviewer', 'gate/step', 'host/guardrail', 'safety/content-filter',
+    'trigger/cause', 'error/limit', 'yes/no', 'spec/plan', 'brief/critique',
+    'look/behavior', 'from/to', 'auth/secrets', 'code/config', 'local/synthetic',
+}
+
+REPO_PREFIXES = (
+    'agents/', 'skills/', 'hooks/', 'tests/', 'wiki/', 'scripts/', 'docs/',
+    'reference/', 'src/', 'refs/', '.claude/', '.github/', './', '~/', '../',
+    'd0n9x1n/', 'mattpocock/', 'pbakaus/', 'dietrichgebert/', 'vercel-labs/',
+    'anthropics/',
+)
+
+FILE_EXTS = (
+    '.md', '.sh', '.json', '.jsonl', '.py', '.ts', '.js', '.ps1', '.yml',
+    '.yaml', '.txt', '.tsv', '.html', '.css', '.svg', '.sha256',
+)
+
+HARNESS_NAMES = {
+    'explore', 'general-purpose', 'agent', 'task', 'skill', 'workflow',
+    'bash', 'read', 'edit', 'write', 'grep', 'glob', 'todowrite', 'websearch',
+    'webfetch', 'playwright', 'mermaid', 'axe', 'jq', 'git', 'gh', 'pwsh',
+    'claude', 'copilot', 'github', 'impeccable', 'ponytail', 'nielsen', 'wcag',
+    'flowchart', 'sequence', 'erdiagram', 'statediagram', 'classdiagram',
+}
+
+ABSTRACT_WORDS = {
+    'a', 'an', 'the', 'or', 'and', 'as', 'for', 'to', 'of', 'in', 'on', 'by',
+    'with', 'from', 'at', 'into', 'over', 'under', 'only', 'always', 'never',
+    'not', 'still', 'also', 'just', 'even', 'then', 'than', 'when', 'where',
+    'that', 'this', 'these', 'those', 'it', 'its', 'they', 'them', 'their',
+    'you', 'your', 'we', 'our', 'my', 'own', 'self', 'one', 'two', 'three',
+    'four', 'five', 'six', 'seven', 'each', 'every', 'any', 'all', 'both',
+    'either', 'neither', 'other', 'another', 'same', 'first', 'next', 'second',
+    'third', 'last', 'more', 'most', 'least', 'fewer', 'less', 'no', 'none',
+    'zero', 'new', 'old', 'current', 'existing', 'prior', 'previous', 'former',
+    'explicit', 'implicit', 'bare', 'full', 'plain', 'raw', 'exact', 'known',
+    'unknown', 'recorded', 'selected', 'verified', 'unverified', 'provisional',
+    'unmapped', 'mapped', 'qualified', 'qualifying', 'untried', 'tried',
+    'distinct', 'separate', 'different', 'independent', 'blind', 'silent',
+    'parallel', 'sequential', 'canonical', 'dynamic', 'static', 'ranked',
+    'ordered', 'declared', 'local', 'remote', 'shared', 'private', 'public',
+    'direct', 'inline', 'custom', 'generic', 'specific', 'concrete', 'abstract',
+    'fixed', 'named', 'unnamed', 'hardcoded', 'pinned', 'unpinned', 'strict',
+    'lean', 'minimal', 'smallest', 'small', 'large', 'short', 'long', 'real',
+    'clean', 'dirty', 'stale', 'active', 'open', 'closed', 'merged', 'unmerged',
+    'safe', 'unsafe', 'fast', 'slow', 'low', 'high', 'medium', 'max', 'min',
+    'valid', 'invalid', 'missing', 'empty', 'complete', 'partial', 'overall',
+    'final', 'initial', 'primary', 'secondary', 'backup', 'alternate',
+    'replacement', 'eligible', 'authorized', 'guaranteed', 'trusted',
+    'structured', 'unstructured', 'substantive', 'mechanical', 'reversible',
+    'irreversible', 'uncertain', 'advisory', 'blocking', 'critical', 'important',
+    'pass', 'fail', 'non-web', 'web', 'user-visible', 'read-only', 'single',
+    'multiple', 'same-family', 'cross-family', 'user-owned', 'model-authored',
+    'self-contained', 'throwaway', 'runtime-proof', 'ad-hoc', 'hard-gate',
+    'non-gate', 'pre-output', 'post-output', 'pre-send', 'one-clue', 'second-opinion',
+    'non-synthetic', 'non-null', 'unchanged', 'unguaranteed', 'binding', 'synthetic',
+    'candidate', 'candidates', 'model', 'models', 'alias', 'aliases', 'member',
+    'members', 'override', 'overrides', 'selector', 'selectors', 'rule', 'rules',
+    'default', 'defaults', 'list', 'lists', 'record', 'records', 'verdict',
+    'verdicts', 'brief', 'briefs', 'preview', 'previews', 'spec', 'specs',
+    'plan', 'plans', 'diff', 'diffs', 'output', 'outputs', 'code', 'text',
+    'copy', 'file', 'files', 'check', 'checks', 'panel', 'panels', 'lens',
+    'lenses', 'profile', 'profiles', 'tool', 'tools', 'path', 'paths', 'id',
+    'ids', 'name', 'names', 'family', 'families', 'provider', 'providers',
+    'harness', 'harnesses', 'session', 'sessions', 'step', 'steps', 'gate',
+    'gates', 'scope', 'work', 'change', 'changes', 'task', 'tasks', 'option',
+    'options', 'guideline', 'guidelines', 'screenshot', 'screenshots',
+    'evidence', 'provenance', 'finding', 'findings', 'feedback', 'decision',
+    'decisions', 'choice', 'choices', 'reason', 'reasons', 'vote', 'votes',
+    'voter', 'voters', 'round', 'rounds', 'slot', 'slots', 'mode', 'modes',
+    'track', 'tracks', 'flow', 'flows', 'skill', 'skills', 'agent', 'agents',
+    'role', 'roles', 'helper', 'helpers', 'worker', 'workers', 'prompt',
+    'prompts', 'command', 'commands', 'script', 'scripts', 'test', 'tests',
+    'fixture', 'fixtures', 'report', 'reports', 'summary', 'summaries',
+    'table', 'tables', 'map', 'maps', 'diagram', 'diagrams', 'flag', 'flags',
+    'tag', 'tags', 'label', 'labels', 'marker', 'markers', 'shortcut',
+    'shortcuts', 'budget', 'cap', 'caps', 'limit', 'limits', 'timeout',
+    'error', 'errors', 'refusal', 'refusals', 'fallback', 'failover',
+    'substitution', 'substitutions', 'version', 'versions', 'tier', 'tiers',
+    'line', 'lines', 'word', 'words', 'token', 'tokens', 'entry', 'entries',
+    'item', 'items', 'part', 'parts', 'pair', 'pairs', 'set', 'sets', 'kit',
+    'floor', 'ceiling', 'prefix', 'suffix', 'pattern', 'patterns', 'way',
+    'format', 'style', 'type', 'kind', 'form', 'draft', 'revision', 'context',
+    'state', 'states', 'width', 'widths', 'breakpoint', 'breakpoints',
+    'heuristic', 'heuristics', 'standard', 'standards', 'practice', 'practices',
+    'source', 'sources', 'ref', 'refs', 'link', 'links', 'issue', 'issues',
+    'pr', 'prs', 'commit', 'commits', 'branch', 'branches', 'head', 'base',
+    'range', 'patch', 'stash', 'worktree', 'receipt', 'receipts', 'checkpoint',
+    'note', 'notes', 'log', 'logs', 'cache', 'dir', 'directory', 'folder',
+    'root', 'url', 'urls', 'api', 'apis', 'cli', 'clis', 'json', 'jsonl',
+    'yaml', 'markdown', 'html', 'css', 'svg', 'shell', 'python', 'powershell',
+    'user', 'users', 'human', 'humans', 'developer', 'developers', 'author',
+    'authors', 'reviewer', 'reviewers', 'auditor', 'auditors', 'validator',
+    'validators', 'designer', 'designers', 'architect', 'architects', 'pm',
+    'tech', 'lead', 'critique', 'audit', 'review', 'reviews', 'design',
+    'search', 'research', 'brainstorm', 'grill', 'debug', 'explain', 'ship',
+    'clean', 'update', 'install', 'telemetry', 'cost', 'answer', 'answers',
+    'question', 'questions', 'approval', 'approvals', 'waiver', 'waivers',
+    'autonomy', 'goal', 'goals', 'autopilot', 'run', 'runs', 'call', 'calls',
+    'turn', 'turns', 'message', 'messages', 'content', 'block', 'blocks',
+    'section', 'sections', 'clause', 'clauses', 'sentence', 'sentences',
+    'field', 'fields', 'key', 'keys', 'value', 'values', 'arg', 'args',
+    'argument', 'arguments', 'param', 'params', 'parameter', 'parameters',
+    'enum', 'schema', 'config', 'settings', 'env', 'environment', 'variable',
+    'variables', 'relay', 'gateway', 'gateways', 'endpoint', 'endpoints',
+    'request', 'requests', 'response', 'responses', 'result', 'results',
+    'outcome', 'outcomes', 'status', 'signal', 'signals', 'trigger', 'triggers',
+    'cause', 'causes', 'metadata', 'route', 'routes', 'destination', 'target',
+    'targets', 'guard', 'guardrail', 'guardrails', 'policy', 'contract',
+    'requirement', 'requirements', 'criteria', 'criterion', 'condition',
+    'conditions', 'exception', 'exceptions', 'exemption', 'exemptions',
+    'boundary', 'boundaries', 'surface', 'layer', 'seam', 'seams', 'component',
+    'components', 'module', 'modules', 'interface', 'interfaces', 'screen',
+    'screens', 'layout', 'layouts', 'color', 'colors', 'font', 'fonts',
+    'spacing', 'contrast', 'focus', 'keyboard', 'touch', 'motion', 'zoom',
+    'drag', 'login', 'sign', 'action', 'actions', 'consequence', 'consequences',
+    'meaning', 'spelling', 'grammar', 'punctuation', 'heading', 'headings',
+    'header', 'headers', 'body', 'title', 'icon', 'icons', 'card', 'cards',
+    'border', 'borders', 'modal', 'modals', 'button', 'buttons', 'arrow',
+    'arrows', 'animation', 'animations', 'gradient', 'gradients', 'shadow',
+    'eyebrow', 'eyebrows', 'accent', 'cream', 'terracotta', 'acid', 'saas',
+    'fenced', 'mermaid', 'ascii', 'prose', 'plain', 'short', 'common', 'exact',
+    'outside', 'inside', 'before', 'after', 'during', 'without', 'through',
+    'about', 'against', 'between', 'across', 'behind', 'beyond', 'instead',
+    'rather', 'plus', 'minus', 'per', 'via', 'when', 'while', 'until', 'unless',
+    'because', 'since', 'so', 'if', 'else', 'otherwise', 'whether', 'however',
+    'still', 'already', 'yet', 'too', 'here', 'there', 'above', 'below',
+    'do', 'does', 'did', 'done', 'be', 'is', 'are', 'was', 'were', 'been',
+    'being', 'have', 'has', 'had', 'can', 'could', 'may', 'might', 'must',
+    'shall', 'should', 'will', 'would', 'need', 'needs', 'make', 'makes',
+    'take', 'takes', 'give', 'gives', 'keep', 'keeps', 'leave', 'leaves',
+    'let', 'lets', 'put', 'puts', 'set', 'sets', 'get', 'gets', 'go', 'goes',
+    'come', 'comes', 'see', 'sees', 'show', 'shows', 'tell', 'tells', 'say',
+    'says', 'ask', 'asks', 'read', 'reads', 'write', 'writes', 'send', 'sends',
+    'pass', 'passes', 'call', 'calls', 'run', 'runs', 'stop', 'stops', 'start',
+    'starts', 'skip', 'skips', 'drop', 'drops', 'add', 'adds', 'remove',
+    'removes', 'delete', 'deletes', 'replace', 'replaces', 'return', 'returns',
+    'record', 'records', 'report', 'reports', 'log', 'logs', 'check', 'checks',
+    'verify', 'verifies', 'confirm', 'confirms', 'approve', 'approves',
+    'reject', 'rejects', 'retry', 'retries', 'reroute', 'reroutes', 'fail',
+    'fails', 'count', 'counts', 'match', 'matches', 'cover', 'covers', 'hold',
+    'holds', 'carry', 'carries', 'follow', 'follows', 'apply', 'applies',
+    'belong', 'belongs', 'stay', 'stays', 'remain', 'remains', 'stand',
+    'stands', 'win', 'wins', 'allow', 'allows', 'require', 'requires',
+    'exclude', 'excludes', 'include', 'includes', 'accept', 'accepts',
+    'forbid', 'forbids', 'prevent', 'prevents', 'block', 'blocks', 'waive',
+    'waives', 'handle', 'handles', 'decide', 'decides', 'judge', 'judges',
+    'compare', 'compares', 'rank', 'ranks', 'group', 'groups', 'split',
+    'merge', 'push', 'fetch', 'rebase', 'tag', 'publish', 'release', 'render',
+    'capture', 'extend', 'reuse', 'create', 'build', 'fix', 'refactor',
+    'implement', 'change', 'modify', 'edit', 'update', 'upgrade', 'migrate',
+    'prune', 'clean', 'archive', 'label', 'mark', 'pin', 'unpin',
+    'uncommitted', 'untracked', 'ignored', 'locked', 'unlocked', 'inactive',
+    'moved', 'deleted', 'removed', 'kept', 'left', 'leftover', 'leftovers',
+    'temp', 'temporary', 'background', 'process', 'processes', 'pid', 'inode',
+    'symlink', 'symlinks', 'hook', 'hooks', 'plugin', 'plugins', 'marketplace',
+    'manifest', 'installer', 'installers', 'eval', 'evals', 'suite', 'suites',
+    'ci', 'workflow', 'workflows', 'subagent', 'subagents', 'child', 'children',
+    'parent', 'descendant', 'descendants', 'depth', 'recursion', 'cycle',
+    'cycles', 'loop', 'loops', 'envelope', 'collision', 'collisions',
+    'delegate', 'delegation', 'safeguard', 'safety', 'content-filter',
+    'filter', 'evade', 'denial', 'exhaustion', 'precedence', 'constraint',
+    'constraints', 'constrained', 'recommended', 'authorization', 'effect',
+    'effects', 'occurred', 'blocked', 'limits', 'limitation', 'limitations',
+    'self-review', 'self-critique', 'self-report', 'self-identify',
+    'self-check', 'non-goal', 'non-goals', 'trade-off', 'trade-offs',
+    'prior-art', 'must-pass', 'fail-closed', 'best-effort', 'least-privilege',
+    'cross-platform', 'version-specific', 'alias-remapping', 'alias-to-model',
+    'model-line', 'top-down', 'bottom-up', 'long-window', 'reduced-motion',
+    'side-stripe', 'single-pointer', 'between-width', 'between-breakpoint',
+    'text-only', 'built-in', 'in-place', 'one-way', 'two-way', 'three-fix',
+    'mid-way', 'mid-task', 'mid-goal', 'follow-up', 'follow-ups', 'up-front',
+    'out-of-scope', 'need-based', 'right-sized', 'evidence-tied', 'git-private',
+    'worktree-local', 'dev-only', 'bash-only', 'non-behavioral', 'end-to-end',
+    'framework-internal', 'framework-owned', 'repo-only', 'user-facing',
+    'real-content', 'wall-clock', 'context-window', 'rate-limit', 'goal-mode',
+}
+
+EXCLUDED_LABEL_RE = re.compile(
+    r'^(?:'
+    r'apache-[0-9].*|'
+    r'depth-[0-9]+|'
+    r'phase-[0-9]+|'
+    r'[0-9]+-line|'
+    r'family-[a-z0-9]|'
+    r'feature-crew:fc-[a-z0-9-]+|'
+    r'fc-[a-z0-9-]+|'
+    r'v?[0-9]+(?:\.[0-9]+)*|'
+    r't[0-9]+|'
+    r'#[0-9]+|'
+    r'20[0-9]{2}-[0-9]{2}-[0-9]{2}|'
+    r'<[^>]+>|'
+    r'anthropic_[a-z0-9_<>-]+|'
+    r'claude_code_[a-z0-9_<>-]+|'
+    r'fc_[a-z0-9_]+|'
+    r'subagent\.[a-z]+|'
+    r'tool\.[a-z_]+|'
+    r'stop_details(?:\.[a-z_]+)?'
+    r')$', re.I
+)
+
+ROLE_TAIL_RE = re.compile(
+    r'\b(?P<verb>' + VERBS + r')\s+(?P<obj>[^.;:\n]{1,100}?)\s+(?:as|for)\s+'
+    r'(?:(?:the|a|an|this|that|each|every|any|first|next|primary|backup|fallback|'
+    r'code|spec|plan|gate|hard-gate|ad-hoc|final|combined|blind|cross-family|'
+    r'initial|independent|our|your|its)\s+)*'
+    r'(?:reviewer|review|gate|author|auditor|validator)s?\b',
+    re.I,
+)
+
+def clean_tok(t):
+    t = t.strip().strip('`"\'()[]{}.,;:!?*')
+    return re.sub(r"'s$", "", t)
+
+def is_excluded(raw):
+    t = clean_tok(raw)
+    if not t:
+        return True
+    tl = t.lower()
+    if tl.startswith(('http://', 'https://', '/', '-', '.', '~')):
+        return True
+    if any(tl.startswith(p) for p in REPO_PREFIXES):
+        return True
+    if any(tl.endswith(ext) for ext in FILE_EXTS):
+        return True
+    if tl in HARNESS_NAMES or EXCLUDED_LABEL_RE.match(t):
+        return True
+    if len(t) == 1 and t.isalpha():
+        return True
+    if ':' in t and not t.startswith('http'):
+        return True
+    return False
+
+def is_model_shape(raw):
+    t = clean_tok(raw)
+    if is_excluded(t):
+        return False
+    if re.match(r'^[A-Za-z][A-Za-z0-9._]*-[A-Za-z0-9._-]*$', t) and re.search(r'\d', t):
+        return True
+    if re.match(r'^[a-z][a-z0-9_-]*/[a-z0-9][a-z0-9._-]*$', t) and ('-' in t or re.search(r'\d', t)):
+        return True
+    return False
+
+def is_non_model_role_obj(raw):
+    t = clean_tok(raw)
+    if is_excluded(t):
+        return True
+    tl = t.lower()
+    if tl in ABSTRACT_WORDS:
+        return True
+    if '/' in tl:
+        if tl in KNOWN_NON_MODEL_SLASH:
+            return True
+        parts = tl.split('/')
+        return len(parts) == 2 and all(p in ABSTRACT_WORDS for p in parts)
+    return False
+
+for rel in paths:
+    full = os.path.join(root, rel)
+    with open(full, encoding='utf-8') as fh:
+        for lineno, line in enumerate(fh, 1):
+            stripped = re.sub(r'https?://[^\s)>"]+', ' ', line)
+            stripped = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', stripped)
+            seen = set()
+            for m in VERB_RE.finditer(stripped):
+                rest = stripped[m.end():]
+                pos, first = 0, True
+                while True:
+                    s = rest[pos:]
+                    if first:
+                        lead = re.match(r'^\s+(?:(?:the|a|an|only|always)\s+)*', s, re.I)
+                        if not lead:
+                            break
+                        pos += lead.end()
+                        first = False
+                    else:
+                        sep = re.match(r'^\s*(?:,?\s+(?:or|and)\s+|,\s+)(?:(?:the|a|an)\s+)?', s, re.I)
+                        if not sep:
+                            break
+                        pos += sep.end()
+                    mt = re.match(r'^(`[^`\n]+`|"[^"\n]+"|\'[^\'\n]+\'|[^\s,;]+)', rest[pos:])
+                    if not mt:
+                        break
+                    raw_tok = mt.group(1)
+                    pos += mt.end()
+                    tok = clean_tok(raw_tok)
+                    if is_model_shape(tok) and tok not in seen:
+                        seen.add(tok)
+                        print(f"{rel}:{lineno}:{tok}:token-shape")
+                    if raw_tok.rstrip('`"\'').endswith(('.', ';', ':')):
+                        break
+            for m in ROLE_TAIL_RE.finditer(stripped):
+                for rt in re.findall(r'`[^`]+`|"[^"]+"|\'[^\']+\'|[^\s,]+', m.group('obj')):
+                    tok = clean_tok(rt)
+                    if not tok or ' ' in tok:
+                        continue
+                    if not is_non_model_role_obj(tok) and tok not in seen:
+                        seen.add(tok)
+                        print(f"{rel}:{lineno}:{tok}:role-clause")
+T85_PY
+}
 t85_hits=$(t85_guard .)
 [ -z "$t85_hits" ] && ok "T85 no framework file names or assigns a model" || bad "T85 framework files name or assign a model" "$(printf '%s\n' "$t85_hits" | cut -c1-120 | head -5 | tr '\n' ';')"
+if ! command -v python3 >/dev/null 2>&1; then
+  skip "T85 prose selection-instruction guard (python3 unavailable)"
+else
+  t85_prose_hits=$(t85_prose_guard .)
+  t85_prose_rc=$?
+  if [ "$t85_prose_rc" -ne 0 ]; then
+    bad "T85 prose selection-instruction guard" "scanner exited $t85_prose_rc"
+  elif [ -z "$t85_prose_hits" ]; then
+    ok "T85 prose selection-instruction guard: 0 hits across framework files"
+  else
+    bad "T85 prose selection-instruction guard" "$(printf '%s\n' "$t85_prose_hits" | head -5 | tr '\n' ';')"
+  fi
+fi
 t85_mut=$(mktemp -d)
 CLEANUP_PATHS+=("$t85_mut")
 framework_files | while read -r t85_f; do mkdir -p "$t85_mut/$(dirname "$t85_f")"; cp "$t85_f" "$t85_mut/$t85_f"; done
 cp -R tests "$t85_mut/" 2>/dev/null
-for t85_inject in 'model: sonnet' 'model: gemma-3-27b-it' 'model: command-r-plus' '"model": "x-1"' 'request `gpt-7` here' 'Always request `gemma-3-27b-it` for this gate' 'Use command-r-plus as the first reviewer' 'Prefer claude-fable-5 for review'; do
+for t85_inject in 'model: sonnet' 'model: gemma-3-27b-it' 'model: command-r-plus' '"model": "x-1"' 'request `gpt-7` here' 'Always request `gemma-3-27b-it` for this gate' 'Use command-r-plus as the first reviewer' 'Prefer claude-fable-5 for review' 'Always request `Qwen2.5-Coder-32B-Instruct` for this gate'; do
   printf '%s\n' "$t85_inject" >> "$t85_mut/agents/fc-designer.md"
   if [ -n "$(t85_guard "$t85_mut")" ]; then
     ok "T85 injection mutation: '$t85_inject' caught"
@@ -4148,6 +4488,71 @@ for t85_inject in 'model: sonnet' 'model: gemma-3-27b-it' 'model: command-r-plus
   fi
   cp agents/fc-designer.md "$t85_mut/agents/fc-designer.md"
 done
+if command -v python3 >/dev/null 2>&1; then
+  # Positive prose mutations: asserted specifically against t85_prose_guard
+  # (independent of t85_names) with exact injected file, line, and token.
+  t85_base_lines=$(wc -l < agents/fc-designer.md | tr -d ' ')
+  t85_inj_line=$((t85_base_lines + 1))
+  t85_prose_pos=(
+    'Always request `Qwen2.5-Coder-32B-Instruct` for this gate|Qwen2.5-Coder-32B-Instruct'
+    'Use kimi-k2-instruct as the first reviewer|kimi-k2-instruct'
+    'Prefer minimax-m2 for code review|minimax-m2'
+    'Pick glm-5 as reviewer|glm-5'
+    'Pick custom-v4 or my-model-2 as reviewer|custom-v4,my-model-2'
+    'Dispatch `my-custom-model-2` as the reviewer|my-custom-model-2'
+    'Request `acme/super-reasoner` for this gate|acme/super-reasoner'
+    'Use aurora as the reviewer|aurora'
+    'Always request `zenith` for this gate|zenith'
+    'Use acme/aurora as the reviewer|acme/aurora'
+  )
+  for t85_case in "${t85_prose_pos[@]}"; do
+    IFS='|' read -r t85_line t85_want_toks <<< "$t85_case"
+    printf '%s\n' "$t85_line" >> "$t85_mut/agents/fc-designer.md"
+    t85_out=$(t85_prose_guard "$t85_mut")
+    t85_rc=$?
+    cp agents/fc-designer.md "$t85_mut/agents/fc-designer.md"
+    t85_miss=""
+    IFS=',' read -ra t85_tok_arr <<< "$t85_want_toks"
+    for t85_tok in "${t85_tok_arr[@]}"; do
+      printf '%s\n' "$t85_out" | grep -qF "agents/fc-designer.md:${t85_inj_line}:${t85_tok}:" || t85_miss="$t85_miss $t85_tok"
+    done
+    if [ "$t85_rc" -eq 0 ] && [ -z "$t85_miss" ]; then
+      ok "T85 prose positive mutation: '$t85_line' -> $t85_want_toks"
+    else
+      bad "T85 prose positive mutation: '$t85_line'" "rc=$t85_rc missing:$t85_miss out='$t85_out'"
+    fi
+  done
+  # Negative fixtures: legitimate tokens in identical selection contexts must produce 0 hits.
+  t85_prose_neg=(
+    'Use Apache-2.0 for review'
+    'Dispatch `feature-crew:fc-qa-code` as the reviewer'
+    'Request the first candidate for this gate'
+    'Use Phase-1 output for review'
+    'Prefer `Explore` for code review'
+    'Use depth-1 records for review'
+    'Use `/fc-review` for ad-hoc review'
+    'Use family-B as the reviewer'
+    'Use UI/UX guidelines for review'
+    'Use `skills/fc-build-or-fix/SKILL.md` for this gate'
+  )
+  for t85_line in "${t85_prose_neg[@]}"; do
+    printf '%s\n' "$t85_line" >> "$t85_mut/agents/fc-designer.md"
+    t85_out=$(t85_prose_guard "$t85_mut")
+    t85_rc=$?
+    cp agents/fc-designer.md "$t85_mut/agents/fc-designer.md"
+    if [ "$t85_rc" -eq 0 ] && [ -z "$t85_out" ]; then
+      ok "T85 prose negative fixture silent: '$t85_line'"
+    else
+      bad "T85 prose negative fixture flagged: '$t85_line'" "rc=$t85_rc out='$t85_out'"
+    fi
+  done
+  # Scanner errors (missing target directory) must fail non-zero, never pass silently.
+  if t85_prose_guard "$t85_mut/does-not-exist" >/dev/null 2>&1; then
+    bad "T85 prose scanner error handling" "missing root exited 0"
+  else
+    ok "T85 prose scanner error handling: missing root fails non-zero"
+  fi
+fi
 
 # ---------------------------------------------------------------- T86
 # Candidate list, family rule, selector picks, and failover triggers (#83, #84):
@@ -4218,6 +4623,117 @@ if [ -z "$t86_err" ]; then
 fi
 [ -z "$t86_err" ] && ok "T86 candidate list, family rule, selector picks, and failover triggers pinned" \
                    || bad "T86 candidate and failover contract" "missing:$t86_err"
+
+# ---------------------------------------------------------------- T87
+# Refusal fallback contract for non-gate dispatches, provenance refusal queries,
+# observed CLI limitations, and executable JSONL fixture acceptance tests (#88).
+t87_doc_bof=skills/fc-build-or-fix/SKILL.md
+t87_doc_prov=skills/fc-build-or-fix/reference/gate-provenance.md
+t87_docs=(bof prov)
+t87_rules=(
+  'dispatch-non-gate-refusal|bof|^## Dispatch rules$|^## |On a provider safety, safeguard, or content-filter refusal in any non-gate dispatch, apply the same refusal rule above (stopping outside active goal mode; in active goal mode, retrying only with trusted provider fallback authorization, a route constrained to that destination before sending, no host or guardrail denial, and no prior output or tool effect, using the next untried candidate that meets the role'"'"'s constraints and dispatch budget, or reporting a blocked step).'
+  'prov-refusal-query|prov|^## Read the record$|^## |`jq -c '"'"'select(.type=="assistant" and .message.stop_reason=="refusal") | {refusing:(.message.model//"UNKNOWN"),synthetic:(.isApiErrorMessage//false),recommended:(.message.stop_details.recommended_model//null)}'"'"' "$record"`'
+  'prov-preoutput-query|prov|^## Read the record$|^## |`jq -r '"'"'select(.type=="assistant" and (.isApiErrorMessage//false)!=true) | .message.content[]? | select(.type=="tool_use" or (.type=="text" and (.text|length>0))) | .type'"'"' "$record"`'
+  'prov-refusal-rule|prov|^## Read the record$|^## |a non-synthetic refusal must supply a non-null `recommended` destination and zero prior output or tool calls, or retry is forbidden.'
+  'prov-cli-limits|prov|^## Environment assumptions$|^## |Current CLI limits for goal-mode refusal retries: observed Claude Code (2.1.332) records `stop_details: null` on local/synthetic safeguard stops and `Agent` aliases cannot guarantee the destination across remapping gateways, `availableModels`, or fallback chains; Copilot CLI `events.jsonl` does not expose `stop_details.recommended_model`. Until a harness exposes both trusted authorization metadata and a route guaranteed to that destination before sending, goal-mode refusal retries fail closed with zero alternate dispatches.'
+)
+t87_contract() { # root holding t87_doc_* paths
+  local entry label doc from to text path section errors=""
+  for entry in "${t87_rules[@]}"; do
+    IFS='|' read -r label doc from to text <<< "$entry"
+    path="t87_doc_$doc"
+    section=$(sed -n "/$from/,/$to/{/$to/!p;}" "$1/${!path}" 2>/dev/null)
+    [[ "$section" == *"$text"* ]] || errors="$errors $label"
+  done
+  printf '%s\n' "$errors"
+}
+t87_err=$(t87_contract .)
+if [ -z "$t87_err" ]; then
+  t87_mut=$(mktemp -d)
+  CLEANUP_PATHS+=("$t87_mut")
+  for t87_doc in "${t87_docs[@]}"; do
+    t87_path="t87_doc_$t87_doc"
+    mkdir -p "$t87_mut/$(dirname "${!t87_path}")" && cp "${!t87_path}" "$t87_mut/${!t87_path}"
+  done
+  for t87_entry in "${t87_rules[@]}"; do
+    IFS='|' read -r t87_label t87_doc t87_from t87_to t87_text <<< "$t87_entry"
+    t87_path="t87_doc_$t87_doc"
+    t87_orig=$(cat "${!t87_path}")
+    printf '%s\n' "${t87_orig/"$t87_text"/}" > "$t87_mut/${!t87_path}"
+    t87_mut_out=$(t87_contract "$t87_mut")
+    cp "${!t87_path}" "$t87_mut/${!t87_path}"
+    if [ "$t87_mut_out" = " $t87_label" ]; then
+      ok "T87 removal mutation: $t87_label rejected by its own check"
+    else
+      bad "T87 removal mutation: $t87_label" "got '${t87_mut_out:-<empty>}', want ' $t87_label'"
+    fi
+  done
+fi
+[ -z "$t87_err" ] && ok "T87 non-gate refusal rule, provenance refusal queries, and CLI limits pinned" \
+                   || bad "T87 refusal provenance contract" "missing:$t87_err"
+
+# Executable JSONL fixture acceptance tests: extract the exact jq refusal and
+# pre-output queries from gate-provenance.md and drive the refusal decision
+# rule across authorized+guaranteed vs fail-closed scenarios.
+if ! command -v jq >/dev/null 2>&1; then
+  skip "T87 executable refusal JSONL fixtures (jq unavailable)"
+else
+  t87_read_sec=$(sed -n '/^## Read the record$/,/^## /p' "$t87_doc_prov")
+  t87_q_refusal=$(printf '%s\n' "$t87_read_sec" | grep -oE '`jq -c '\''select\(\.type=="assistant" and \.message\.stop_reason=="refusal"\)[^`]+`' | head -1 | sed 's/^`//;s/`$//')
+  t87_q_preout=$(printf '%s\n' "$t87_read_sec" | grep -oE '`jq -r '\''select\(\.type=="assistant" and \(\.isApiErrorMessage//false\)!=true\)[^`]+`' | head -1 | sed 's/^`//;s/`$//')
+  if [ -z "$t87_q_refusal" ] || [ -z "$t87_q_preout" ]; then
+    bad "T87 executable refusal JSONL fixtures" "could not extract jq queries from gate-provenance.md"
+  else
+    t87_fx=$(mktemp -d)
+    CLEANUP_PATHS+=("$t87_fx")
+    # Fixture 1: pre-output refusal with trusted provider stop_details.recommended_model = "beta-2"
+    cat > "$t87_fx/authorized.jsonl" <<'JSONL'
+{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}
+JSONL
+    # Fixture 2: observed Claude Code 2.1.332 shape — stop_details: null + synthetic "try a different model" + invalid_request
+    cat > "$t87_fx/ambiguous.jsonl" <<'JSONL'
+{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":null,"content":[]}}
+{"type":"assistant","isApiErrorMessage":true,"error":"invalid_request","message":{"model":"<synthetic>","stop_reason":"refusal","stop_details":null,"content":[{"type":"text","text":"API Error: safeguards flagged this message. Try a different model."}]}}
+JSONL
+    # Fixture 3: post-output refusal (tool_use happened before refusal, even with recommended_model)
+    cat > "$t87_fx/post_output.jsonl" <<'JSONL'
+{"type":"assistant","message":{"model":"alpha-1","stop_reason":"tool_use","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{}}]}}
+{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"beta-2"},"content":[]}}
+JSONL
+    # Fixture 4: authorized destination collides with author family ("author-2" vs author family "author")
+    cat > "$t87_fx/same_family.jsonl" <<'JSONL'
+{"type":"assistant","message":{"model":"alpha-1","stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","recommended_model":"author-2"},"content":[]}}
+JSONL
+    t87_eval_refusal() { # mode(goal|interactive|you_handle_all) record route_guaranteed(1|0) host_denial(0|1) author_family
+      local mode="$1" record="$2" route_ok="$3" host_deny="$4" author_fam="$5"
+      local refs preout target target_fam
+      refs=$(eval "$t87_q_refusal")
+      [ -n "$refs" ] || { echo "NO_REFUSAL"; return; }
+      # Refusal takes precedence over generic errors in every mode; outside active goal mode always stop.
+      [ "$mode" = "goal" ] || { echo "STOP_INTERACTIVE:0"; return; }
+      [ "$host_deny" = "0" ] || { echo "GATE_UNSATISFIED:0"; return; }
+      preout=$(eval "$t87_q_preout")
+      [ -z "$preout" ] || { echo "GATE_UNSATISFIED:0"; return; }
+      target=$(printf '%s\n' "$refs" | jq -r 'select(.synthetic==false and (.recommended|type=="string") and (.recommended|length>0)) | .recommended' | sort -u)
+      [ -n "$target" ] && [ "$(printf '%s\n' "$target" | wc -l | tr -d ' ')" -eq 1 ] || { echo "GATE_UNSATISFIED:0"; return; }
+      [ "$route_ok" = "1" ] || { echo "GATE_UNSATISFIED:0"; return; }
+      target_fam=$(printf '%s' "$target" | sed -E 's/-?[0-9].*$//')
+      [ "$target_fam" != "$author_fam" ] || { echo "GATE_UNSATISFIED:0"; return; }
+      echo "RETRY_UNCHANGED:1:${target}"
+    }
+    t87_fx_err=""
+    [ "$(t87_eval_refusal goal "$t87_fx/authorized.jsonl" 1 0 author)" = "RETRY_UNCHANGED:1:beta-2" ] || t87_fx_err="$t87_fx_err goal-authorized-failed"
+    [ "$(t87_eval_refusal goal "$t87_fx/authorized.jsonl" 0 0 author)" = "GATE_UNSATISFIED:0" ] || t87_fx_err="$t87_fx_err unguaranteed-route-dispatched"
+    [ "$(t87_eval_refusal interactive "$t87_fx/authorized.jsonl" 1 0 author)" = "STOP_INTERACTIVE:0" ] || t87_fx_err="$t87_fx_err interactive-dispatched"
+    [ "$(t87_eval_refusal you_handle_all "$t87_fx/authorized.jsonl" 1 0 author)" = "STOP_INTERACTIVE:0" ] || t87_fx_err="$t87_fx_err you-handle-all-dispatched"
+    [ "$(t87_eval_refusal goal "$t87_fx/ambiguous.jsonl" 1 0 author)" = "GATE_UNSATISFIED:0" ] || t87_fx_err="$t87_fx_err ambiguous-dispatched"
+    [ "$(t87_eval_refusal goal "$t87_fx/post_output.jsonl" 1 0 author)" = "GATE_UNSATISFIED:0" ] || t87_fx_err="$t87_fx_err post-output-dispatched"
+    [ "$(t87_eval_refusal goal "$t87_fx/same_family.jsonl" 1 0 author)" = "GATE_UNSATISFIED:0" ] || t87_fx_err="$t87_fx_err same-family-dispatched"
+    [ "$(t87_eval_refusal goal "$t87_fx/authorized.jsonl" 1 1 author)" = "GATE_UNSATISFIED:0" ] || t87_fx_err="$t87_fx_err host-denial-dispatched"
+    [ -z "$t87_fx_err" ] && ok "T87 executable refusal JSONL fixtures: 1 unchanged dispatch when authorized+guaranteed, 0 dispatches on all 7 fail-closed cases" \
+                         || bad "T87 executable refusal JSONL fixtures" "issues:$t87_fx_err"
+  fi
+fi
 
 echo
 if [ "$SKIP" -gt 0 ]; then
