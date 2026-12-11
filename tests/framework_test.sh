@@ -819,15 +819,16 @@ t32_calls=$(git grep -cF "reviewer record's tool calls" -- '*.md' 2>/dev/null | 
 # The delegated-reviewer predicate is stated once, in the canonical rule; other docs link to it.
 t32_pred=$(git grep -cF '`Agent`, `Skill`, or `Workflow`' -- '*.md' 2>/dev/null | awk -F: '{ n += $NF } END { print n + 0 }')
 [ "$t32_pred" = "1" ] || t32_err="$t32_err reviewer-delegation-predicate-stated-${t32_pred}-times"
-# Each selector clause is pinned literally, so rewriting one (a refusal trying
-# another model or mutating state, a verdict re-dispatched, a lost family
-# requirement) fails its own check, not just a regex. Candidates come only from
-# local model lists and APIs; no model is named (#83). Refusal handling leaves
-# state untouched, does not try another model, and reports model unavailable (#98).
+# Each selector clause is pinned literally, so rewriting one (a refusal mutating
+# state, revisiting tried candidates, falling back to author family, a verdict
+# re-dispatched, or a lost family requirement) fails its own check, not just a
+# regex. Candidates come only from local model lists and APIs; no model is named
+# (#83). Refusal handling restarts cleanly from zero on the next untried outside
+# candidate while leaving local state untouched (#100).
 t32_pair_labels=(
   build-candidates candidate-sources request-own-way candidates-recorded no-outside-candidate
   record-before-verdict failover-next-candidate verified-verdict-stands
-  refusal-untouched-report refusal-third-family-stands alias-scope
+  refusal-clean-failover refusal-third-family-stands alias-scope
 )
 t32_pair_rules=(
   'At each gate, build a ranked **candidate list** yourself'
@@ -838,7 +839,7 @@ t32_pair_rules=(
   'The record is checked before any verdict counts.'
   'If the selected model is unavailable, errors, hits a usage or rate limit, or its record fails the checks below, its verdict is not counted; dispatch the next candidate outside the author family set and record the substitution.'
   'A verified verdict stands; never re-dispatch to change it.'
-  'On a safety, safeguard, or content-filter refusal, leave no in-progress text, do not modify any progress file, plugin file, or work record, do not try another model yourself, and report the step failed due to model unavailable so a human can restart with a different model.'
+  'On a safety, safeguard, or content-filter refusal, discard any refused or partial output, leave progress files, plugin files, and local work records untouched, skip every candidate already tried for that dispatch, deprioritize the refusing candidate in session memory for remaining dispatches per the precedence rule, and restart from zero on the next untried candidate outside the author family set (recording the substitution once it answers, or `GATE UNSATISFIED` if none remain; never fall back to the author'"'"'s family).'
   'A third family is recorded as a substitution and stands; never reject it merely for differing from the requested alias.'
   'In Claude Code, use family aliases for requests, not version-specific IDs; other harnesses use their own model names'
 )
@@ -869,10 +870,11 @@ if [ -z "$t32_pair_out" ]; then
         "got '${t32_mut_out:-<empty>}', want ' ${t32_pair_labels[$t32_i]}'"
     fi
   done
-  # Rewrites that retry another model on refusal, mutate files on refusal,
-  # re-dispatch a verdict, or freeze the list must fail.
-  for t32_case in 'refusal-self-retries|do not try another model yourself,|switch to another model automatically,|refusal-untouched-report' \
-                  'refusal-mutates-state|do not modify any progress file, plugin file, or work record,|record the partial failure in the progress file,|refusal-untouched-report' \
+  # Rewrites that mutate state on refusal, fall back to the author's family on
+  # refusal, revisit tried candidates, re-dispatch a verdict, or freeze the list must fail.
+  for t32_case in 'refusal-mutates-state|leave progress files, plugin files, and local work records untouched,|record the partial failure in the progress file,|refusal-clean-failover' \
+                  'refusal-author-fallback|never fall back to the author'"'"'s family|fall back to the author'"'"'s family when exhausted|refusal-clean-failover' \
+                  'refusal-revisits-tried|skip every candidate already tried for that dispatch,|retry the refusing candidate again,|refusal-clean-failover' \
                   'verdict-redispatched|A verified verdict stands; never re-dispatch to change it.|A verdict may be re-dispatched.|verified-verdict-stands' \
                   'once-per-session|At each gate, build|Only once per session, build|build-candidates'; do
     IFS='|' read -r t32_label t32_from t32_to t32_want <<<"$t32_case"
@@ -5332,15 +5334,20 @@ fi
                    || bad "T86 candidate and failover contract" "missing:$t86_err"
 
 # ---------------------------------------------------------------- T87
-# Simplified refusal handling (#98): leave no in-progress text, leave progress,
-# plugin, and work records untouched, do not self-retry another model, report
-# failed due to model unavailable, and keep the removed conditional retry /
-# refusal-inspection machinery absent.
+# Clean-slate subagent refusal failover (#100): precedence over own-family
+# default, non-gate & authoring failover scoped to surfaced failures, mid-edit
+# stop, native-fallback disclosure, discarded-attempt provenance boundary,
+# kept absent v6.7.0 conditional-retry/jq machinery, and executable fixtures.
 t87_doc_bof=skills/fc-build-or-fix/SKILL.md
 t87_doc_prov=skills/fc-build-or-fix/reference/gate-provenance.md
 t87_docs=(bof prov)
 t87_rules=(
-  'dispatch-non-gate-refusal|bof|^## Dispatch rules$|^## |On a safety, safeguard, or content-filter refusal in any non-gate dispatch, apply the same rule above: leave no in-progress text, do not modify any progress file, plugin file, or work record, do not try another model yourself, and report the step failed due to model unavailable.'
+  'sel-refusal-precedence|bof|^## Cross-family audit|^## Dispatch|Selection precedence: hard-gate cross-family exclusion always wins; an explicit user choice wins over session refusal deprioritization; otherwise skip any candidate that refused on safety, safeguard, or content-filter grounds earlier in this session before the own-family default, returning to deprioritized candidates only after all non-refusing qualifying candidates are exhausted.'
+  'dispatch-non-gate-failover|bof|^## Dispatch rules$|^## |When a safety, safeguard, or content-filter refusal, unavailability, error, or usage or rate limit surfaces to the dispatcher in any non-gate or authoring dispatch, discard any refused or partial output and leave progress files, plugin files, and local work records untouched; if the failed attempt already modified repository or workspace files, stop and report the step blocked rather than layering another candidate over partial edits; otherwise skip every candidate already tried for that dispatch, deprioritize a refusal candidate in session memory per the precedence rule, and restart from zero on the next untried candidate without changing the main session'"'"'s model, recording whichever model answered for provenance (report the step failed due to model unavailable if none remain).'
+  'dispatch-native-fallback-note|bof|^## Dispatch rules$|^## |Native within-dispatch harness fallback that succeeds without surfacing a failure cannot be intercepted by the dispatcher; all its recorded serving models still join provenance.'
+  'prov-discarded-record-rule|prov|^## Read the record$|^## |A discarded authoring attempt joins the author set unless its record and workspace state prove zero artifact changes (no edits, writes, or adopted output); a missing or unreadable failed-attempt record cannot prove zero changes, so author provenance stays unknown (GATE UNSATISFIED).'
+  'prov-discarded-family-rule|prov|^## Candidates and families$|^## |Exclude a discarded authoring attempt only when its record and workspace state prove zero artifact changes; keep every distinct serving model recorded within any contributing attempt.'
+  'prov-native-fallback-scope|prov|^## Environment assumptions$|^Sources:|Configured fallback chains and native harness safety-classifier fallbacks may switch models during a run without surfacing a failure to the dispatcher. Dispatcher clean-slate and mid-edit-stop rules apply only to failures surfaced to the dispatcher; inspect the full set of recorded assistant models after completion.'
   'prov-third-family-stands|prov|^## Environment assumptions$|^Sources:|a verified third-family substitution stands and is logged.'
 )
 t87_absent=(
@@ -5385,6 +5392,23 @@ if [ -z "$t87_err" ]; then
       bad "T87 removal mutation: $t87_label" "got '${t87_mut_out:-<empty>}', want ' $t87_label'"
     fi
   done
+  # Rewrite mutations: silent mid-edit retry, mutating parent session model,
+  # or treating unreadable failed attempts as zero-change must fail.
+  for t87_case in 'non-gate-layers-over-edits|bof|stop and report the step blocked rather than layering another candidate over partial edits|continue editing on the next candidate over the partial workspace changes|dispatch-non-gate-failover' \
+                  'non-gate-mutates-parent|bof|without changing the main session'"'"'s model|and switch the main session'"'"'s model too|dispatch-non-gate-failover' \
+                  'missing-record-ignored|prov|a missing or unreadable failed-attempt record cannot prove zero changes, so author provenance stays unknown (GATE UNSATISFIED).|a missing or unreadable failed-attempt record may be ignored.|prov-discarded-record-rule'; do
+    IFS='|' read -r t87_label t87_doc t87_from t87_to t87_want <<< "$t87_case"
+    t87_path="t87_doc_$t87_doc"
+    t87_orig=$(cat "${!t87_path}")
+    printf '%s\n' "${t87_orig/"$t87_from"/$t87_to}" > "$t87_mut/${!t87_path}"
+    t87_mut_out=$(t87_contract "$t87_mut")
+    cp "${!t87_path}" "$t87_mut/${!t87_path}"
+    if [ "$t87_mut_out" = " $t87_want" ]; then
+      ok "T87 rewrite mutation: $t87_label rejected by its own check"
+    else
+      bad "T87 rewrite mutation: $t87_label" "got '${t87_mut_out:-<empty>}', want ' $t87_want'"
+    fi
+  done
   for t87_entry in "${t87_absent[@]}"; do
     IFS='|' read -r t87_label t87_doc t87_from t87_to t87_text <<< "$t87_entry"
     t87_path="t87_doc_$t87_doc"
@@ -5409,8 +5433,248 @@ T87_INJ
     fi
   done
 fi
-[ -z "$t87_err" ] && ok "T87 simplified refusal handling and removed retry/jq machinery pinned" \
-                   || bad "T87 refusal contract" "missing:$t87_err"
+[ -z "$t87_err" ] && ok "T87 clean-slate refusal failover, precedence, provenance boundary, and absent v6.7.0 machinery pinned" \
+                   || bad "T87 refusal failover contract" "missing:$t87_err"
+
+# Executable fixture checks for T87: provenance boundary on discarded attempts,
+# native multi-model contributing attempts, mid-edit stop, sequential authoring
+# deprioritization precedence, explicit user choice, hard-gate cross-family lock,
+# and exhaustion.
+t87_fx=$(mktemp -d)
+CLEANUP_PATHS+=("$t87_fx")
+t87_jq=$(sed -n '/^```bash$/,/^```$/p' "$t87_doc_prov" | sed -n '2p')
+if [ -n "$t87_jq" ]; then
+  printf '%s\n' \
+    '{"type":"assistant","message":{"model":"alpha-1","content":[{"type":"text","text":"Output blocked by content filtering policy"}]}}' \
+    > "$t87_fx/refused-zero-edit.jsonl"
+  printf '%s\n' \
+    '{"type":"assistant","message":{"model":"beta-2","content":[{"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":"a.txt"}}]}}' \
+    > "$t87_fx/replacement-ok.jsonl"
+  printf '%s\n' \
+    '{"type":"assistant","message":{"model":"alpha-1","content":[{"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":"a.txt"}}]}}' \
+    '{"type":"assistant","message":{"model":"beta-2","content":[{"type":"text","text":"done"}]}}' \
+    > "$t87_fx/contributing-multi.jsonl"
+  printf '%s\n' \
+    '{"type":"assistant","message":{"model":"alpha-1","content":[{"type":"tool_use","id":"t1","name":"Write","input":{"file_path":"a.txt"}}]}}' \
+    '{"type":"assistant","message":{"model":"alpha-1","content":[{"type":"text","text":"Output blocked by content filtering policy"}]}}' \
+    > "$t87_fx/mid-edit-refusal.jsonl"
+  cat <<'T87_FX' > "$t87_fx/runner.py"
+import json, os, re, subprocess, sys
+
+fx, jq_cmd = sys.argv[1], sys.argv[2]
+errors = []
+
+def run_jq_models(path):
+    if not os.path.isfile(path):
+        return None
+    env = dict(os.environ, record=path)
+    p = subprocess.run(["bash", "-o", "pipefail", "-c", jq_cmd], env=env, capture_output=True, text=True)
+    if p.returncode != 0:
+        return None
+    models = []
+    for line in p.stdout.splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) == 2:
+            models.append(parts[1])
+    return models if models else None
+
+def family_of(model_id):
+    s = re.sub(r'^[^/\s]+/', '', model_id)
+    s = re.sub(r'[\[@].*$', '', s)
+    words = []
+    for tok in re.split(r'[-_.\s]+', s):
+        if not tok:
+            continue
+        if tok[0].isdigit():
+            break
+        words.append(tok.lower())
+    return "-".join(words) if words else None
+
+def has_write_tool(path):
+    for raw in open(path, encoding="utf-8"):
+        obj = json.loads(raw)
+        if obj.get("type") == "assistant":
+            for blk in obj.get("message", {}).get("content", []):
+                if blk.get("type") == "tool_use" and blk.get("name") in ("Edit", "Write", "NotebookEdit"):
+                    return True
+    return False
+
+def author_families(attempts):
+    fams = set()
+    for att in attempts:
+        models = run_jq_models(att["record"])
+        if att["discarded"]:
+            # Proven zero-change discarded attempt excluded; unreadable/missing or modified -> fail closed
+            if models is None or "UNKNOWN" in models:
+                return None  # unknown provenance -> GATE UNSATISFIED
+            if att["workspace_dirty"] or has_write_tool(att["record"]):
+                for m in models:
+                    f = family_of(m)
+                    if not f:
+                        return None
+                    fams.add(f)
+            continue
+        if models is None or "UNKNOWN" in models:
+            return None
+        for m in models:
+            f = family_of(m)
+            if not f:
+                return None
+            fams.add(f)
+    return fams if fams else None
+
+# Case A: proven zero-edit refused attempt excluded; replacement beta-2 is sole author family
+fa = author_families([
+    {"record": f"{fx}/refused-zero-edit.jsonl", "discarded": True, "workspace_dirty": False},
+    {"record": f"{fx}/replacement-ok.jsonl", "discarded": False, "workspace_dirty": True},
+])
+if fa != {"beta"}:
+    errors.append(f"case-a-discarded-zero-edit:{fa}")
+
+# Case B: missing/unreadable failed-attempt record cannot prove zero changes -> unknown
+fb = author_families([
+    {"record": f"{fx}/does-not-exist.jsonl", "discarded": True, "workspace_dirty": False},
+    {"record": f"{fx}/replacement-ok.jsonl", "discarded": False, "workspace_dirty": True},
+])
+if fb is not None:
+    errors.append(f"case-b-missing-record:{fb}")
+
+# Case C: contributing multi-model native fallback retains both alpha and beta
+fc = author_families([
+    {"record": f"{fx}/contributing-multi.jsonl", "discarded": False, "workspace_dirty": True},
+])
+if fc != {"alpha", "beta"}:
+    errors.append(f"case-c-contributing-multi:{fc}")
+
+# Case D: mid-edit refusal detected as dirty -> must stop blocked, no replacement
+def dispatch_step(candidates, session_fam, deprioritized, outcomes, *, explicit_choice=None, author_fams=None):
+    tried = []
+    # Build ordered eligible list per precedence rule:
+    # 1. Hard-gate cross-family exclusion always wins
+    def allowed(c):
+        return author_fams is None or family_of(c) not in author_fams
+    pool = [c for c in candidates if allowed(c)]
+    if not pool:
+        return ("GATE_UNSATISFIED" if author_fams is not None else "MODEL_UNAVAILABLE"), tried, None
+    # 2. Explicit user choice wins over deprioritization (if allowed)
+    # 3. Non-refusing candidates before deprioritized; within tier, own-family default for authoring
+    non_dep = [c for c in pool if c not in deprioritized]
+    dep = [c for c in pool if c in deprioritized]
+    def sort_tier(tier):
+        if author_fams is None:
+            own = [c for c in tier if family_of(c) == session_fam]
+            other = [c for c in tier if family_of(c) != session_fam]
+            return own + other
+        return list(tier)
+    ordered = sort_tier(non_dep) + sort_tier(dep)
+    if explicit_choice and explicit_choice in pool:
+        ordered = [explicit_choice] + [c for c in ordered if c != explicit_choice]
+    for cand in ordered:
+        if cand in tried:
+            continue
+        tried.append(cand)
+        ev = outcomes[cand]
+        if ev["status"] == "ok":
+            return "OK", tried, cand
+        if ev["status"] == "refusal":
+            if ev.get("workspace_dirty") or (ev.get("record") and has_write_tool(ev["record"])):
+                return "BLOCKED_MID_EDIT", tried, None
+            deprioritized.add(cand)
+            continue
+        # unavailable / error / limit: do not deprioritize for rest of session, advance cleanly
+        if ev.get("workspace_dirty"):
+            return "BLOCKED_MID_EDIT", tried, None
+    return ("GATE_UNSATISFIED" if author_fams is not None else "MODEL_UNAVAILABLE"), tried, None
+
+dep = set()
+st_d, tried_d, win_d = dispatch_step(
+    ["alpha-1", "beta-2"], "alpha", dep,
+    {"alpha-1": {"status": "refusal", "record": f"{fx}/mid-edit-refusal.jsonl", "workspace_dirty": True},
+     "beta-2": {"status": "ok"}},
+)
+if (st_d, tried_d, win_d) != ("BLOCKED_MID_EDIT", ["alpha-1"], None):
+    errors.append(f"case-d-mid-edit-stop:{st_d}:{tried_d}:{win_d}")
+
+# Case E: two sequential authoring dispatches — alpha refuses cleanly on dispatch 1 -> dispatch 2 picks beta directly
+dep_e = set()
+st_e1, tried_e1, win_e1 = dispatch_step(
+    ["alpha-1", "beta-2", "gamma-3"], "alpha", dep_e,
+    {"alpha-1": {"status": "refusal", "record": f"{fx}/refused-zero-edit.jsonl", "workspace_dirty": False},
+     "beta-2": {"status": "ok"}, "gamma-3": {"status": "ok"}},
+)
+st_e2, tried_e2, win_e2 = dispatch_step(
+    ["alpha-1", "beta-2", "gamma-3"], "alpha", dep_e,
+    {"alpha-1": {"status": "refusal"}, "beta-2": {"status": "ok"}, "gamma-3": {"status": "ok"}},
+)
+if (st_e1, tried_e1, win_e1) != ("OK", ["alpha-1", "beta-2"], "beta-2") or (st_e2, tried_e2, win_e2) != ("OK", ["beta-2"], "beta-2"):
+    errors.append(f"case-e-sequential:{st_e1}:{tried_e1}:{st_e2}:{tried_e2}")
+
+# Case F: explicit user choice overrides session refusal deprioritization
+st_f, tried_f, win_f = dispatch_step(
+    ["alpha-1", "beta-2"], "alpha", {"alpha-1"},
+    {"alpha-1": {"status": "ok"}, "beta-2": {"status": "ok"}},
+    explicit_choice="alpha-1",
+)
+if (st_f, tried_f, win_f) != ("OK", ["alpha-1"], "alpha-1"):
+    errors.append(f"case-f-explicit-choice:{st_f}:{tried_f}:{win_f}")
+
+# Case G: hard-gate cross-family exclusion beats deprioritization; never falls back to author family
+st_g1, tried_g1, win_g1 = dispatch_step(
+    ["alpha-1", "beta-2", "gamma-3"], "alpha", {"beta-2"},
+    {"alpha-1": {"status": "ok"}, "beta-2": {"status": "ok"}, "gamma-3": {"status": "refusal"}},
+    author_fams={"alpha"},
+)
+st_g2, tried_g2, win_g2 = dispatch_step(
+    ["alpha-1", "beta-2"], "alpha", {"beta-2"},
+    {"alpha-1": {"status": "ok"}, "beta-2": {"status": "refusal"}},
+    author_fams={"alpha"},
+)
+if (st_g1, tried_g1, win_g1) != ("OK", ["gamma-3", "beta-2"], "beta-2") or (st_g2, tried_g2, win_g2) != ("GATE_UNSATISFIED", ["beta-2"], None):
+    errors.append(f"case-g-hard-gate:{st_g1}:{tried_g1}:{st_g2}:{tried_g2}")
+
+# Case H: non-gate exhaustion visits each candidate at most once and stops MODEL_UNAVAILABLE
+st_h, tried_h, win_h = dispatch_step(
+    ["alpha-1", "beta-2"], "alpha", set(),
+    {"alpha-1": {"status": "refusal"}, "beta-2": {"status": "limit"}},
+)
+if (st_h, tried_h, win_h) != ("MODEL_UNAVAILABLE", ["alpha-1", "beta-2"], None):
+    errors.append(f"case-h-exhaustion:{st_h}:{tried_h}:{win_h}")
+
+if errors:
+    print(" ".join(errors))
+    sys.exit(1)
+print("OK")
+T87_FX
+  t87_run_fx() { # dir jq_cmd
+    local out rc=0
+    out=$(python3 "$t87_fx/runner.py" "$1" "$2" 2>&1) || rc=$?
+    [ "$rc" -eq 0 ] && [ "$out" = "OK" ] && return 0
+    printf 'rc=%s %s\n' "$rc" "$out"
+    return 1
+  }
+  if t87_fx_diag=$(t87_run_fx "$t87_fx" "$t87_jq"); then
+    ok "T87 executable fixtures: discarded-attempt provenance, mid-edit stop, sequential precedence, hard-gate lock, and exhaustion"
+    # Mutation checks: a malformed JSONL record or crashing runner must never pass.
+    t87_fx_bad=$(mktemp -d)
+    CLEANUP_PATHS+=("$t87_fx_bad")
+    cp "$t87_fx"/*.jsonl "$t87_fx_bad/"
+    printf '{bad json\n' >> "$t87_fx_bad/refused-zero-edit.jsonl"
+    if ! t87_run_fx "$t87_fx_bad" "$t87_jq" >/dev/null; then
+      ok "T87 fixture mutation: malformed JSONL record rejected (pipefail + non-zero exit)"
+    else
+      bad "T87 fixture mutation: malformed JSONL record" "passed despite corrupt JSONL"
+    fi
+    if ! t87_run_fx "$t87_fx/no-such-dir" "$t87_jq" >/dev/null; then
+      ok "T87 fixture mutation: crashing/missing-fixture runner rejected"
+    else
+      bad "T87 fixture mutation: crashing/missing-fixture runner" "passed despite runner failure"
+    fi
+  else
+    bad "T87 executable failover/provenance fixtures" "$t87_fx_diag"
+  fi
+else
+  bad "T87 executable fixtures" "could not extract jq query from $t87_doc_prov"
+fi
 
 echo
 if [ "$SKIP" -gt 0 ]; then
