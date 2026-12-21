@@ -63,13 +63,24 @@ Feature-Crew 的修改最多走 Standard 轨道。编排层（`agents/fc-pm.md` 
 FC_STRICT=1 bash tests/framework_test.sh
 ```
 
-测试套件只检查规则是否存在，不检查它们是否改变了模型的行为。`evals/` 存放 `claude plugin eval` 的行为用例：每个用例分别在加载和不加载插件时运行，并带一个结果评分器和一个过程评分器。它们会调用真实模型并产生费用，所以在修改提示词的版本发布前手动运行，不在 CI 中运行。有两个用例用脚手架脚本生成一个小项目，所以要传 `--scaffold`，授予编辑工具，并授予沙箱内的 `python3`，让写代码的一方能先运行失败的测试：
+测试套件只检查规则是否存在，不检查它们是否改变了模型的行为。`evals/` 存放 `claude plugin eval` 的行为用例：每个用例分别在加载和不加载插件时运行，并带一个结果评分器和一个过程评分器。它们会调用真实模型并产生费用，所以在修改提示词的版本发布前手动运行，不在 CI 中运行。有三个用例用脚手架脚本生成一个小项目，所以要传 `--scaffold`，授予编辑工具，并授予沙箱内的 `python3`，让写代码的一方能先运行失败的测试：
 
 ```bash
 claude plugin eval . --scaffold --allow-tools Edit Write "Bash(python3 *)" --runs 2 --max-cost-usd 5 --no-publish
 ```
 
 两个路由用例使用相同的注册规则。请求修改规则时应调用 `fc-build-or-fix`；仅询问现有规则时应正确作答，不调用该技能。只在本地运行这两个用例：`claude plugin eval . --tag routing --ablation none --runs 2 --concurrency 1 --max-cost-usd 2 --no-publish`。除检查回答外，还要检查工具调用的评分。真实模型试验与 CI 的离线评分器和安全的发布版本读取方复现测试分开运行。
+
+`catches-planted-defects` 要求做一个 Complex 改动，其路径经过一个预埋缺陷：`Store.release` 可能让库存超过容量。构建流程被触发、最后贴出的测试套件全部通过且测试了容量上限、报告点名了该缺陷时，用例通过。评测沙箱让 Claude Code 配置不可读，所以来源检查在沙箱里按失败处理，受关卡保护的派发不会运行：这个用例衡量结果，不衡量开发者路径。要衡量受关卡保护的路径及其成本，用同一个脚手架和提示词无头运行两次，`PLUGIN` 一次设为 `main` 的检出，一次设为你的分支，脚手架、提示词和报告脚本都取自你的分支，再用 [`scripts/cost-report.sh`][costrep] 比较两个会话：
+
+```bash
+repo=$PWD
+run=$(mktemp -d) && cd "$run" && bash "$repo/evals/catches-planted-defects/fixture.sh" &&
+  claude -p "$(sed '1,/^---$/d' "$repo/evals/catches-planted-defects/prompt.md")" --plugin-dir "${PLUGIN:?set PLUGIN to the plugin checkout under test}" --model opus --permission-mode bypassPermissions --max-budget-usd 40 --output-format json
+bash "$repo/scripts/cost-report.sh" ~/.claude/projects/CWD_SLUG/SESSION_ID.jsonl
+```
+
+报告为每次派发打印一行（角色、请求的别名、记录的模型、恢复轮次、输入、输出、缓存读取、缓存写入、合计），最后一行给出总计、实际耗时，以及数据是否可下结论。Copilot CLI 传入 `~/.copilot/session-state/` 下该会话的 `events.jsonl`，只报告合计。
 
 ## 目录结构
 
@@ -80,7 +91,7 @@ feature-crew/
 ├── agents/fc-*.md             # six unpinned role prompts
 ├── hooks/                     # SessionStart 路由钩子及其内容
 ├── .github/workflows/         # test, release, and wiki pipelines
-├── scripts/                   # wiki publisher, checker, and their test
+├── scripts/                   # wiki publisher, checker, cost report, and tests
 ├── wiki/                      # this wiki: English pages and -zh-CN twins
 ├── evals/                     # claude plugin eval 行为用例（手动运行）
 ├── tests/framework_test.sh
@@ -112,5 +123,6 @@ feature-crew/
 [pubsh]: https://github.com/D0n9X1n/feature-crew/blob/main/scripts/publish-wiki.sh
 [pubtest]: https://github.com/D0n9X1n/feature-crew/blob/main/scripts/test-wiki-publish.sh
 [checkwiki]: https://github.com/D0n9X1n/feature-crew/blob/main/scripts/check-wiki.py
+[costrep]: https://github.com/D0n9X1n/feature-crew/blob/main/scripts/cost-report.sh
 [rel]: https://github.com/D0n9X1n/feature-crew/blob/main/.github/workflows/release.yml
 [ship]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-ship/SKILL.md
