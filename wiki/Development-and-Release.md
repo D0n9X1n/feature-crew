@@ -71,11 +71,11 @@ claude plugin eval . --scaffold --allow-tools Edit Write "Bash(python3 *)" --run
 
 The routing pair asks about the same inline signup rule. A change request should call `fc-build-or-fix`; a question about the current rule should answer correctly without calling that skill. To run only those two cases on the local checkout: `claude plugin eval . --tag routing --ablation none --runs 2 --concurrency 1 --max-cost-usd 2 --no-publish`. Inspect the tool-call grades as well as the answers. These live trials are separate from the offline CI grader and the safe release-version reader replay.
 
-`catches-planted-defects` asks for a Complex change whose path runs through a planted defect: `Store.release` can push stock above capacity. It passes when the build flow fires, the last pasted suite is green and tests the capacity limit, and the report names the defect. The eval sandbox makes Claude Code configuration unreadable, so provenance checks fail closed there and gated dispatches never run: the case measures the outcome, not the developer path. To measure the gated path and its cost, run the same scaffold and prompt headless, once with `main` and once with your branch as `--plugin-dir`, and compare the two sessions with [`scripts/cost-report.sh`][costrep]:
+`catches-planted-defects` asks for a Complex change whose path runs through a planted defect: `Store.release` can push stock above capacity. It passes when the build flow fires, the last pasted suite is green and tests the capacity limit, and the report names the defect. The eval sandbox makes Claude Code configuration unreadable, so provenance checks fail closed there and gated dispatches never run: the case measures the outcome, not the developer path. To measure the gated path and its cost, run the same scaffold and prompt headless with `PLUGIN` set once to a `main` checkout and once to your branch, taking the fixture, prompt, and report script from your branch, and compare the two sessions with [`scripts/cost-report.sh`][costrep]:
 
 ```bash
 repo=$PWD; run=$(mktemp -d); cd "$run" && bash "$repo/evals/catches-planted-defects/fixture.sh"
-claude -p "$(sed '1,/^---$/d' "$repo/evals/catches-planted-defects/prompt.md")" --plugin-dir "$repo" --model opus --permission-mode bypassPermissions --max-budget-usd 40 --output-format json
+claude -p "$(sed '1,/^---$/d' "$repo/evals/catches-planted-defects/prompt.md")" --plugin-dir "$PLUGIN" --model opus --permission-mode bypassPermissions --max-budget-usd 40 --output-format json
 bash "$repo/scripts/cost-report.sh" ~/.claude/projects/CWD_SLUG/SESSION_ID.jsonl
 ```
 

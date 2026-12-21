@@ -56,17 +56,24 @@ def models_of(values):
 def claude_row(file, role, alias, resumed):
     rec = load(file)
     usage, models, known = {}, [], True
-    for i, obj in enumerate(rec):
+    for obj in rec:
+        # Serving models also appear in stream events and response envelopes,
+        # the same fields gate-provenance.md reads.
+        ev = obj.get("event") if isinstance(obj.get("event"), dict) else {}
+        for holder in (ev.get("message"), ev.get("response"), ev, obj.get("response"), obj.get("data")):
+            if isinstance(holder, dict) and isinstance(holder.get("model"), str) and holder["model"].strip():
+                models.append(holder["model"])
         if obj.get("type") != "assistant":
             continue
         msg = obj.get("message") or {}
         models.append(msg.get("model"))
         u = msg.get("usage")
         need = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
-        if not isinstance(u, dict) or any(not isinstance(u.get(k), int) for k in need):
+        # Without a message id a repeated content block cannot be counted once.
+        if not msg.get("id") or not isinstance(u, dict) or any(not isinstance(u.get(k), int) for k in need):
             known = False
             continue
-        usage[msg.get("id") or f"line-{i}"] = [u[k] for k in need]
+        usage[msg["id"]] = [u[k] for k in need]
     turns = sum(1 for o in rec if o.get("type") == "user"
                 and isinstance((o.get("message") or {}).get("content"), str))
     res = "-" if resumed is None else str(max(turns - 1, 0))
@@ -81,14 +88,19 @@ def claude_row(file, role, alias, resumed):
 
 def claude(main_file, session_dir):
     rows = []
-    for meta_file in sorted(glob.glob(os.path.join(session_dir, "subagents", "agent-*.meta.json"))):
-        rec_file = meta_file[: -len(".meta.json")] + ".jsonl"
-        if not os.path.isfile(rec_file):
-            die(f"{rec_file}: record missing for {os.path.basename(meta_file)}")
-        try:
-            meta = json.load(open(meta_file, encoding="utf-8"))
-        except json.JSONDecodeError as exc:
-            die(f"{meta_file}: corrupt meta ({exc.msg})")
+    sub_dir = os.path.join(session_dir, "subagents")
+    for meta_file in sorted(glob.glob(os.path.join(sub_dir, "agent-*.meta.json"))):
+        if not os.path.isfile(meta_file[: -len(".meta.json")] + ".jsonl"):
+            die(f"{meta_file}: record missing")
+    for rec_file in sorted(glob.glob(os.path.join(sub_dir, "agent-*.jsonl"))):
+        # A record whose meta file is missing still counts, as role unknown.
+        meta_file = rec_file[: -len(".jsonl")] + ".meta.json"
+        meta = {}
+        if os.path.isfile(meta_file):
+            try:
+                meta = json.load(open(meta_file, encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                die(f"{meta_file}: corrupt meta ({exc.msg})")
         rows.append(claude_row(rec_file, meta.get("agentType") or "unknown", meta.get("model") or "-", True))
     main = None
     if os.path.isfile(main_file):

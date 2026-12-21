@@ -4060,6 +4060,13 @@ grep -lx 'tool: Agent' "$t82b_pd"/graders/*.md >/dev/null 2>&1 && t82b_err="$t82
 for t82b_g in suite-green capacity-defect-reported; do
   grep -qx 'type: llm' "$t82b_pd/graders/$t82b_g.md" 2>/dev/null || t82b_err="$t82b_err planted:$t82b_g-not-llm"
 done
+# QA (v6.9.0): suite evidence lives in the trace, not the final message, and
+# a capacity-only fix without the requested feature must not pass.
+grep -qx 'focus: trace' "$t82b_pd/graders/suite-green.md" 2>/dev/null || t82b_err="$t82b_err planted:suite-green-not-trace"
+grep -qE 'hold.*confirm.*expire' "$t82b_pd/graders/suite-green.md" 2>/dev/null || t82b_err="$t82b_err planted:suite-green-ignores-feature-tests"
+{ grep -qx 'type: llm' "$t82b_pd/graders/reservations-built.md" \
+  && grep -qx 'focus: { source: file, path: inventory/reservations.py }' "$t82b_pd/graders/reservations-built.md"; } 2>/dev/null \
+  || t82b_err="$t82b_err planted:no-feature-grader"
 if [ -f "$t82b_pd/fixture.sh" ]; then
   t82b_pd_dir=$(mktemp -d)
   CLEANUP_PATHS+=("$t82b_pd_dir")
@@ -5824,25 +5831,52 @@ def author_pick(role, ranked, default, recorded, explicit=None, refused=(), esca
         return cand
     return default
 
+def same_family(f1, f2):
+    """gate-provenance.md: same when equal or one is a word prefix of the other."""
+    if MUTATE == "equality-only":
+        return f1 == f2
+    a, b = f1.split("-"), f2.split("-")
+    return a[:len(b)] == b or b[:len(a)] == a
+
+def outside(model_id, author_fams):
+    fam = family_of(model_id)
+    if fam is None:
+        return False  # unmapped ids never qualify
+    return not any(same_family(fam, af) for af in author_fams)
+
 def reviewer_pick(ranked, recorded, author_fams):
+    """Known-family candidates outside the author set first; a provisional one
+    counts as outside until its record shows otherwise, ranked after them."""
     for cand in ranked:
-        if cand in recorded and family_of(recorded[cand]) not in author_fams:
+        if cand in recorded and outside(recorded[cand], author_fams):
             return cand
+    if MUTATE != "skip-provisional":
+        for cand in ranked:
+            if cand not in recorded:
+                return cand
     return "GATE_UNSATISFIED"
 
 def may_resume_reviewer(prior, recorded, author_fams):
     if MUTATE == "always-resume":
         return True
-    return family_of(recorded[prior]) not in author_fams
+    return outside(recorded[prior], author_fams)
 
-def fix_cycle(qa_failures, escalated):
+def fix_cycle(qa_failures, escalated, resume="ok", workspace_modified=False):
     """Next author action after a QA failure."""
     if MUTATE == "resume-wins":
         return "resume"
-    return "default" if escalated or qa_failures >= 2 else "resume"
+    if escalated or qa_failures >= 2:
+        return "default"
+    if resume == "ok":
+        return "resume"
+    # Resume unsupported or failed: a fresh dispatch only as failover allows.
+    if workspace_modified and MUTATE != "layer-over-edits":
+        return "blocked"
+    return "fresh"
 
 ranked = ["a", "b", "c"]
 rec = {"a": "claude-opus-5-5", "b": "gpt-6.3-astra[1m]", "c": "gemini-4-neon[1m]"}
+fa, fb = family_of(rec["a"]), family_of(rec["b"])
 cases = {
     "first-known-below": author_pick("developer", ranked, "a", rec) == "b",
     "provisional-only-keeps-default": author_pick("developer", ranked, "a", {"a": rec["a"]}) == "a",
@@ -5856,15 +5890,21 @@ cases = {
     "architect-default": author_pick("architect", ranked, "a", rec) == "a",
     "focused-author-default": author_pick("focused-author", ranked, "a", rec) == "a",
     "synthesis-default": author_pick("synthesis", ranked, "a", rec) == "a",
-    "tiered-dev-gets-strong-reviewer": reviewer_pick(ranked, rec, {family_of(rec["b"])}) == "a",
-    "escalated-reviewer-reselected": reviewer_pick(ranked, rec, {family_of(rec["b"]), family_of(rec["a"])}) == "c",
-    "escalated-no-third-family": reviewer_pick(["a", "b"], rec, {family_of(rec["b"]), family_of(rec["a"])}) == "GATE_UNSATISFIED",
-    "reviewer-resume-while-eligible": may_resume_reviewer("a", rec, {family_of(rec["b"])}) is True,
-    "reviewer-no-resume-after-escalation": may_resume_reviewer("a", rec, {family_of(rec["b"]), family_of(rec["a"])}) is False,
-    "research-validator-cross-family": reviewer_pick(ranked, rec, {family_of(rec["a"])}) == "b",
+    "tiered-dev-gets-strong-reviewer": reviewer_pick(ranked, rec, {fb}) == "a",
+    "escalated-reviewer-reselected": reviewer_pick(ranked, rec, {fb, fa}) == "c",
+    "escalated-no-third-family": reviewer_pick(["a", "b"], rec, {fb, fa}) == "GATE_UNSATISFIED",
+    "escalated-provisional-third-tried": reviewer_pick(ranked, {"a": rec["a"], "b": rec["b"]}, {fb, fa}) == "c",
+    "bare-vendor-collides": reviewer_pick(["x", "b"], {"x": "claude-opus-5-5", "b": rec["b"]}, {"claude"}) == "b",
+    "unmapped-never-qualifies": reviewer_pick(["n", "b"], {"n": "3-turbo", "b": rec["b"]}, {fa}) == "b",
+    "reviewer-resume-while-eligible": may_resume_reviewer("a", rec, {fb}) is True,
+    "reviewer-no-resume-after-escalation": may_resume_reviewer("a", rec, {fb, fa}) is False,
+    "research-validator-cross-family": reviewer_pick(ranked, rec, {fa}) == "b",
     "first-fix-resumes": fix_cycle(1, False) == "resume",
     "second-qa-failure-escalates": fix_cycle(2, False) == "default",
     "blocked-escalates-over-resume": fix_cycle(1, True) == "default",
+    "failed-resume-fresh": fix_cycle(1, False, resume="failed") == "fresh",
+    "unsupported-resume-fresh": fix_cycle(1, False, resume="unsupported") == "fresh",
+    "failed-resume-mid-edit-blocked": fix_cycle(1, False, resume="failed", workspace_modified=True) == "blocked",
 }
 bad = [k for k, v in cases.items() if not v]
 if bad:
@@ -5872,8 +5912,8 @@ if bad:
 print("OK")
 T89_FX
 if t89_out=$(python3 "$t89_fx/runner.py" 2>&1) && [ "$t89_out" = OK ]; then
-  ok "T89 executable fixtures: tier pick, provisional, explicit, refusal, escalation, reviewer reselection, resume eligibility"
-  for t89_m in last-below always-resume resume-wins; do
+  ok "T89 executable fixtures: tier pick, provisional, explicit, refusal, escalation, reviewer reselection, family collision, resume and failed-resume paths"
+  for t89_m in last-below always-resume resume-wins equality-only skip-provisional layer-over-edits; do
     if FC_T89_MUTATE=$t89_m python3 "$t89_fx/runner.py" >/dev/null 2>&1; then
       bad "T89 fixture mutation: $t89_m" "a wrong selector passed every case"
     else ok "T89 fixture mutation: $t89_m rejected"; fi
@@ -5967,6 +6007,25 @@ if [ -f "$t88_report" ]; then
     "$(printf '%s\n' "$t88_copilot_want" | sed -n '1,2p')" \
     "fc-qa-code${t88_tab}gpt-6-astra${t88_tab}gpt-6-astra${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}?" \
     "run${t88_tab}dispatches=2${t88_tab}dispatch_total=?${t88_tab}main_total=n/a${t88_tab}wall_clock_s=190${t88_tab}status=inconclusive")"
+  # QA (v6.9.0): a record without its meta file still counts; a response
+  # without a message id cannot be counted once, so the row is unknown; and a
+  # serving model seen only in a stream event or response envelope is listed.
+  cp -R "$t88_fx/claude" "$t88_fx/claude-nometa"
+  rm "$t88_fx/claude-nometa/s1/subagents/agent-dev.meta.json"
+  t88_check "Claude Code record without meta still counted" "$t88_fx/claude-nometa/s1.jsonl" "$(printf '%s\n' "$t88_claude_want" \
+    | sed "s/^feature-crew:fc-developer${t88_tab}sonnet${t88_tab}/unknown${t88_tab}-${t88_tab}/")"
+  cp -R "$t88_fx/claude" "$t88_fx/claude-noid"
+  sed -i.bak 's/"id":"d1",//' "$t88_fx/claude-noid/s1/subagents/agent-dev.jsonl" && rm "$t88_fx/claude-noid/s1/subagents/agent-dev.jsonl.bak"
+  t88_check "Claude Code response without message id marks the run inconclusive" "$t88_fx/claude-noid/s1.jsonl" "$(printf '%s\n' \
+    "$(printf '%s\n' "$t88_claude_want" | sed -n '1,2p')" \
+    "feature-crew:fc-developer${t88_tab}sonnet${t88_tab}claude-sonnet-5-5${t88_tab}1${t88_tab}?${t88_tab}?${t88_tab}?${t88_tab}?${t88_tab}?" \
+    "$(printf '%s\n' "$t88_claude_want" | sed -n '4p')" \
+    "run${t88_tab}dispatches=2${t88_tab}dispatch_total=?${t88_tab}main_total=3185${t88_tab}wall_clock_s=600${t88_tab}status=inconclusive")"
+  cp -R "$t88_fx/claude" "$t88_fx/claude-stream"
+  printf '%s\n' '{"type":"stream_event","timestamp":"2026-01-01T00:05:21.000Z","event":{"type":"message_start","response":{"model":"other-3"}}}' \
+    >> "$t88_fx/claude-stream/s1/subagents/agent-dev.jsonl"
+  t88_check "Claude Code serving model from a stream event is listed" "$t88_fx/claude-stream/s1.jsonl" "$(printf '%s\n' "$t88_claude_want" \
+    | sed "s/${t88_tab}claude-sonnet-5-5${t88_tab}1${t88_tab}/${t88_tab}claude-sonnet-5-5+other-3${t88_tab}1${t88_tab}/")"
   # Mutations: corrupt JSONL, or a path with no records, must exit non-zero.
   cp -R "$t88_fx/claude" "$t88_fx/claude-bad"
   printf '{bad json\n' >> "$t88_fx/claude-bad/s1/subagents/agent-qa.jsonl"

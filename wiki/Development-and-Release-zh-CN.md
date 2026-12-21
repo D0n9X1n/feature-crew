@@ -71,11 +71,11 @@ claude plugin eval . --scaffold --allow-tools Edit Write "Bash(python3 *)" --run
 
 两个路由用例使用相同的注册规则。请求修改规则时应调用 `fc-build-or-fix`；仅询问现有规则时应正确作答，不调用该技能。只在本地运行这两个用例：`claude plugin eval . --tag routing --ablation none --runs 2 --concurrency 1 --max-cost-usd 2 --no-publish`。除检查回答外，还要检查工具调用的评分。真实模型试验与 CI 的离线评分器和安全的发布版本读取方复现测试分开运行。
 
-`catches-planted-defects` 要求做一个 Complex 改动，其路径经过一个预埋缺陷：`Store.release` 可能让库存超过容量。构建流程被触发、最后贴出的测试套件全部通过且测试了容量上限、报告点名了该缺陷时，用例通过。评测沙箱让 Claude Code 配置不可读，所以来源检查在沙箱里按失败处理，受关卡保护的派发不会运行：这个用例衡量结果，不衡量开发者路径。要衡量受关卡保护的路径及其成本，用同一个脚手架和提示词无头运行两次，一次用 `main`，一次用你的分支作为 `--plugin-dir`，再用 [`scripts/cost-report.sh`][costrep] 比较两个会话：
+`catches-planted-defects` 要求做一个 Complex 改动，其路径经过一个预埋缺陷：`Store.release` 可能让库存超过容量。构建流程被触发、最后贴出的测试套件全部通过且测试了容量上限、报告点名了该缺陷时，用例通过。评测沙箱让 Claude Code 配置不可读，所以来源检查在沙箱里按失败处理，受关卡保护的派发不会运行：这个用例衡量结果，不衡量开发者路径。要衡量受关卡保护的路径及其成本，用同一个脚手架和提示词无头运行两次，`PLUGIN` 一次设为 `main` 的检出，一次设为你的分支，脚手架、提示词和报告脚本都取自你的分支，再用 [`scripts/cost-report.sh`][costrep] 比较两个会话：
 
 ```bash
 repo=$PWD; run=$(mktemp -d); cd "$run" && bash "$repo/evals/catches-planted-defects/fixture.sh"
-claude -p "$(sed '1,/^---$/d' "$repo/evals/catches-planted-defects/prompt.md")" --plugin-dir "$repo" --model opus --permission-mode bypassPermissions --max-budget-usd 40 --output-format json
+claude -p "$(sed '1,/^---$/d' "$repo/evals/catches-planted-defects/prompt.md")" --plugin-dir "$PLUGIN" --model opus --permission-mode bypassPermissions --max-budget-usd 40 --output-format json
 bash "$repo/scripts/cost-report.sh" ~/.claude/projects/CWD_SLUG/SESSION_ID.jsonl
 ```
 
