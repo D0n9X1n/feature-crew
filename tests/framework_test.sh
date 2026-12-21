@@ -5676,6 +5676,104 @@ else
   bad "T87 executable fixtures" "could not extract jq query from $t87_doc_prov"
 fi
 
+# ---------------------------------------------------------------- T88
+# Cost by role (#102): scripts/cost-report.sh prints one row per dispatch from
+# the records the gate already reads, so a cost cut is measured, not guessed.
+# Claude Code sums usage once per .message.id and counts each later plain-text
+# prompt to the same agent as a resumed turn; Copilot CLI reports only
+# subagent.completed totalTokens. A missing total makes the run inconclusive,
+# and a corrupt or missing record must fail, never print a partial table.
+t88_fx=$(mktemp -d)
+CLEANUP_PATHS+=("$t88_fx")
+t88_tab=$'\t'
+mkdir -p "$t88_fx/claude/s1/subagents"
+printf '%s\n' \
+  '{"type":"user","timestamp":"2026-01-01T00:00:00.000Z","message":{"role":"user","content":"build it"}}' \
+  '{"type":"assistant","timestamp":"2026-01-01T00:00:10.000Z","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":100,"output_tokens":20,"cache_read_input_tokens":1000,"cache_creation_input_tokens":50}}}' \
+  '{"type":"assistant","timestamp":"2026-01-01T00:00:10.500Z","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":100,"output_tokens":20,"cache_read_input_tokens":1000,"cache_creation_input_tokens":50}}}' \
+  '{"type":"assistant","timestamp":"2026-01-01T00:10:00.000Z","message":{"id":"m2","model":"claude-opus-5-5","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":2000,"cache_creation_input_tokens":0}}}' \
+  > "$t88_fx/claude/s1.jsonl"
+printf '%s\n' '{"agentType":"feature-crew:fc-developer","model":"sonnet"}' > "$t88_fx/claude/s1/subagents/agent-dev.meta.json"
+printf '%s\n' \
+  '{"type":"user","timestamp":"2026-01-01T00:01:00.000Z","message":{"role":"user","content":"task 1"}}' \
+  '{"type":"assistant","timestamp":"2026-01-01T00:01:30.000Z","message":{"id":"d1","model":"claude-sonnet-5-5","usage":{"input_tokens":200,"output_tokens":300,"cache_read_input_tokens":0,"cache_creation_input_tokens":400}}}' \
+  '{"type":"assistant","timestamp":"2026-01-01T00:01:30.200Z","message":{"id":"d1","model":"claude-sonnet-5-5","usage":{"input_tokens":200,"output_tokens":300,"cache_read_input_tokens":0,"cache_creation_input_tokens":400}}}' \
+  '{"type":"user","timestamp":"2026-01-01T00:01:31.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}' \
+  '{"type":"user","timestamp":"2026-01-01T00:05:00.000Z","message":{"role":"user","content":"fix the finding"}}' \
+  '{"type":"assistant","timestamp":"2026-01-01T00:05:20.000Z","message":{"id":"d2","model":"claude-sonnet-5-5","usage":{"input_tokens":50,"output_tokens":60,"cache_read_input_tokens":400,"cache_creation_input_tokens":10}}}' \
+  > "$t88_fx/claude/s1/subagents/agent-dev.jsonl"
+printf '%s\n' '{"agentType":"feature-crew:fc-qa-code","model":"opus"}' > "$t88_fx/claude/s1/subagents/agent-qa.meta.json"
+printf '%s\n' \
+  '{"type":"user","timestamp":"2026-01-01T00:02:00.000Z","message":{"role":"user","content":"review"}}' \
+  '{"type":"assistant","timestamp":"2026-01-01T00:02:40.000Z","message":{"id":"q1","model":"gpt-6.3-astra[1m]","usage":{"input_tokens":500,"output_tokens":100,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}' \
+  > "$t88_fx/claude/s1/subagents/agent-qa.jsonl"
+t88_claude_want=$(printf '%s\n' \
+  "role${t88_tab}alias${t88_tab}models${t88_tab}resumed${t88_tab}input${t88_tab}output${t88_tab}cache_read${t88_tab}cache_write${t88_tab}total" \
+  "main${t88_tab}-${t88_tab}claude-opus-5-5${t88_tab}-${t88_tab}110${t88_tab}25${t88_tab}3000${t88_tab}50${t88_tab}3185" \
+  "feature-crew:fc-developer${t88_tab}sonnet${t88_tab}claude-sonnet-5-5${t88_tab}1${t88_tab}250${t88_tab}360${t88_tab}400${t88_tab}410${t88_tab}1420" \
+  "feature-crew:fc-qa-code${t88_tab}opus${t88_tab}gpt-6.3-astra[1m]${t88_tab}0${t88_tab}500${t88_tab}100${t88_tab}0${t88_tab}0${t88_tab}600" \
+  "run${t88_tab}dispatches=2${t88_tab}dispatch_total=2020${t88_tab}main_total=3185${t88_tab}wall_clock_s=600${t88_tab}status=conclusive")
+mkdir -p "$t88_fx/copilot"
+printf '%s\n' \
+  '{"type":"tool.execution_start","timestamp":"2026-01-01T00:00:00.000Z","data":{"toolCallId":"c1","toolName":"task","arguments":{"agent_type":"fc-developer","model":"claude-sonnet-5.5"}}}' \
+  '{"type":"subagent.started","timestamp":"2026-01-01T00:00:01.000Z","data":{"toolCallId":"c1","agentName":"fc-developer","model":"claude-sonnet-5.5"}}' \
+  '{"type":"assistant.message","timestamp":"2026-01-01T00:00:30.000Z","data":{"parentToolCallId":"c1","model":"claude-sonnet-5.5"}}' \
+  '{"type":"subagent.completed","timestamp":"2026-01-01T00:01:00.000Z","data":{"toolCallId":"c1","agentName":"fc-developer","model":"claude-sonnet-5.5","totalTokens":1200}}' \
+  '{"type":"tool.execution_start","timestamp":"2026-01-01T00:01:05.000Z","data":{"toolCallId":"b1","toolName":"bash","arguments":{"command":"ls"}}}' \
+  '{"type":"tool.execution_start","timestamp":"2026-01-01T00:01:10.000Z","data":{"toolCallId":"c2","toolName":"task","arguments":{"agent_type":"fc-qa-code","model":"gpt-6-astra"}}}' \
+  '{"type":"subagent.started","timestamp":"2026-01-01T00:01:11.000Z","data":{"toolCallId":"c2","agentName":"fc-qa-code","model":"gpt-6-astra"}}' \
+  '{"type":"assistant.message","timestamp":"2026-01-01T00:02:00.000Z","data":{"parentToolCallId":"c2","model":"gpt-6-astra"}}' \
+  '{"type":"subagent.completed","timestamp":"2026-01-01T00:03:10.000Z","data":{"toolCallId":"c2","agentName":"fc-qa-code","model":"gpt-6-astra","totalTokens":800}}' \
+  > "$t88_fx/copilot/events.jsonl"
+t88_copilot_want=$(printf '%s\n' \
+  "role${t88_tab}alias${t88_tab}models${t88_tab}resumed${t88_tab}input${t88_tab}output${t88_tab}cache_read${t88_tab}cache_write${t88_tab}total" \
+  "fc-developer${t88_tab}claude-sonnet-5.5${t88_tab}claude-sonnet-5.5${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}1200" \
+  "fc-qa-code${t88_tab}gpt-6-astra${t88_tab}gpt-6-astra${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}800" \
+  "run${t88_tab}dispatches=2${t88_tab}dispatch_total=2000${t88_tab}main_total=n/a${t88_tab}wall_clock_s=190${t88_tab}status=conclusive")
+t88_report=scripts/cost-report.sh
+t88_check() { # label path want
+  local got rc=0
+  got=$(bash "$t88_report" "$2" 2>&1) || rc=$?
+  if [ "$rc" -eq 0 ] && [ "$got" = "$3" ]; then ok "T88 cost report: $1"
+  else bad "T88 cost report: $1" "rc=$rc got: $(printf '%s' "$got" | tr '\n\t' '|,')"; fi
+}
+if [ -f "$t88_report" ]; then
+  t88_check "Claude Code rows, once per message id, resumed turns, alias vs recorded model" "$t88_fx/claude/s1.jsonl" "$t88_claude_want"
+  t88_check "Claude Code session directory resolves to the same table" "$t88_fx/claude/s1" "$t88_claude_want"
+  t88_check "Copilot CLI rows from totalTokens, non-task tools ignored" "$t88_fx/copilot/events.jsonl" "$t88_copilot_want"
+  t88_check "Copilot CLI session directory resolves to the same table" "$t88_fx/copilot" "$t88_copilot_want"
+  # Unknown usage: a dispatch with no usage, or a Copilot dispatch with no total.
+  cp -R "$t88_fx/claude" "$t88_fx/claude-unknown"
+  printf '%s\n' '{"agentType":"Explore"}' > "$t88_fx/claude-unknown/s1/subagents/agent-x.meta.json"
+  printf '%s\n' \
+    '{"type":"user","timestamp":"2026-01-01T00:03:00.000Z","message":{"role":"user","content":"search"}}' \
+    '{"type":"assistant","timestamp":"2026-01-01T00:03:30.000Z","message":{"id":"x1","model":"claude-haiku-5-5"}}' \
+    > "$t88_fx/claude-unknown/s1/subagents/agent-x.jsonl"
+  t88_check "Claude Code missing usage marks the run inconclusive" "$t88_fx/claude-unknown/s1.jsonl" "$(printf '%s\n' \
+    "$(printf '%s\n' "$t88_claude_want" | sed -n '1,4p')" \
+    "Explore${t88_tab}-${t88_tab}claude-haiku-5-5${t88_tab}0${t88_tab}?${t88_tab}?${t88_tab}?${t88_tab}?${t88_tab}?" \
+    "run${t88_tab}dispatches=3${t88_tab}dispatch_total=?${t88_tab}main_total=3185${t88_tab}wall_clock_s=600${t88_tab}status=inconclusive")"
+  mkdir -p "$t88_fx/copilot-unknown"
+  grep -v '"totalTokens":800' "$t88_fx/copilot/events.jsonl" > "$t88_fx/copilot-unknown/events.jsonl"
+  printf '%s\n' '{"type":"subagent.completed","timestamp":"2026-01-01T00:03:10.000Z","data":{"toolCallId":"c2","agentName":"fc-qa-code","model":"gpt-6-astra"}}' \
+    >> "$t88_fx/copilot-unknown/events.jsonl"
+  t88_check "Copilot CLI missing totalTokens marks the run inconclusive" "$t88_fx/copilot-unknown/events.jsonl" "$(printf '%s\n' \
+    "$(printf '%s\n' "$t88_copilot_want" | sed -n '1,2p')" \
+    "fc-qa-code${t88_tab}gpt-6-astra${t88_tab}gpt-6-astra${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}?" \
+    "run${t88_tab}dispatches=2${t88_tab}dispatch_total=?${t88_tab}main_total=n/a${t88_tab}wall_clock_s=190${t88_tab}status=inconclusive")"
+  # Mutations: corrupt JSONL, or a path with no records, must exit non-zero.
+  cp -R "$t88_fx/claude" "$t88_fx/claude-bad"
+  printf '{bad json\n' >> "$t88_fx/claude-bad/s1/subagents/agent-qa.jsonl"
+  if bash "$t88_report" "$t88_fx/claude-bad/s1.jsonl" >/dev/null 2>&1; then
+    bad "T88 cost report mutation: corrupt record" "exit 0 despite corrupt JSONL"
+  else ok "T88 cost report mutation: corrupt record rejected"; fi
+  if bash "$t88_report" "$t88_fx/no-such-session" >/dev/null 2>&1; then
+    bad "T88 cost report mutation: missing session" "exit 0 for a path with no records"
+  else ok "T88 cost report mutation: missing session rejected"; fi
+else
+  bad "T88 cost report" "$t88_report missing"
+fi
+
 echo
 if [ "$SKIP" -gt 0 ]; then
   echo "== ${PASS} passed, ${FAIL} failed, ${SKIP} SKIPPED (coverage incomplete) =="
