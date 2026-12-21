@@ -5,7 +5,7 @@ description: Generates genuinely different approaches to a problem using a panel
 
 # fc-brainstorm
 
-Explores the solution space before committing to it: returns the approaches and a recommendation to a calling flow, or, invoked directly, produces an approved spec.
+Explores the solution space before committing to it: returns the approaches and a recommendation to a calling flow, or, invoked directly, produces an approved spec. Before every dispatch (`Agent`, or Copilot `task`) or verdict here, load [gates-and-dispatch.md](../fc-build-or-fix/reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge.
 
 ## 1 — Frame
 

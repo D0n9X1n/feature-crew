@@ -6,9 +6,7 @@ Users describe needs naturally; slash-command knowledge is not required. The can
 
 ## Models
 
-All seven installed role agents and every skill carry no `model` key; the main agent runs whatever model the user chose. For every model-authored hard-gate review, apply the artifact-author-provenance selector, exact Agent override, audit envelope, and fail-closed behavior canonical in `skills/fc-build-or-fix/SKILL.md`. Do not restate it here.
-
-Standalone `/fc-review` and `/fc-second-opinion` are not hard-gate substitutes.
+All seven installed role agents and every skill carry no `model` key; the main agent runs whatever model the user chose. For every model-authored hard-gate review, apply the artifact-author-provenance selector, exact Agent override, audit envelope, and fail-closed behavior canonical in `skills/fc-build-or-fix/reference/gates-and-dispatch.md`. Do not restate it here. Standalone `/fc-review` and `/fc-second-opinion` are not hard-gate substitutes.
 
 ## Non-negotiables
 
@@ -30,9 +28,7 @@ Releases are cut by CI on tag push. The tag is last because pushing it publishes
 5. Tag `main` as `vMAJOR.MINOR.PATCH`; never tag an unmerged branch.
 6. `.github/workflows/release.yml` reruns the suite and publishes the release body.
 
-**No changelog file.** The GitHub release body is generated from commits between tags and is the sole changelog. Write commit subjects worth publishing. Body structure: `## <project> <tag>`, then `### Commits`, `### Contents`, `### Validation`, `### Install`.
-
-Versioning defaults to semver; an explicit approved version decision overrides that default.
+**No changelog file.** The GitHub release body is generated from commits between tags and is the sole changelog. Write commit subjects worth publishing. Body structure: `## <project> <tag>`, then `### Commits`, `### Contents`, `### Validation`, `### Install`. Versioning defaults to semver; an explicit approved version decision overrides that default.
 
 ## Framework caps
 

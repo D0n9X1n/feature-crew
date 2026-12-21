@@ -7,7 +7,7 @@ disallowed-tools: Write Edit NotebookEdit
 
 # fc-second-opinion
 
-Attacks a position. Inverts the usual review bias: a model asked to "review this" tends to bless a plausible-looking answer, so here the burden of proof runs the other way.
+Attacks a position. Inverts the usual review bias: a model asked to "review this" tends to bless a plausible-looking answer, so here the burden of proof runs the other way. Before every dispatch (`Agent`, or Copilot `task`) or verdict here, load [gates-and-dispatch.md](../fc-build-or-fix/reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge.
 
 Read-only by policy: do not edit files or mutate repository state through any tool, including shell commands or refuters. Frontmatter removes `Write`, `Edit`, and `NotebookEdit` only for the turn that loads the skill. Bash and PowerShell remain write-capable when available; the confirmation reply clears those frontmatter settings, not this policy. Reapply the policy after replies and include it in every refuter prompt; never rely on the loading turn's model for later dispatches.
 

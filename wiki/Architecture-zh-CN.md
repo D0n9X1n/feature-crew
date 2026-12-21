@@ -143,7 +143,7 @@ sequenceDiagram
 - **4–5 轨道。** Standard 适合一个连贯的功能。变更触及升级清单时排除 Just Do It：运行时行为、配置、认证、密钥、持久化、公共 API 或部署行为。
 - **6–14 规格。** 先思考：PM 按 [industry-survey.md][survey] 通过 `fc-research` 调研业界做法，每条结论都注明 URL、发布者和日期，若更好的方案需要放宽某条既定需求，就写成一行取舍，由用户决定；然后 `fc-brainstorm` 返回三种方案和一个推荐，`fc-grill-me` 用至少一轮提问确定方向和未决决定。要点式规格列出目的、文件、组件图、3–8 条行为、必须通过的测试命令和非目标。头脑风暴的方案就是设计的第二意见；只有在明确跳过之后，才改由盲审第二设计者给出。触及升级清单的规格在用户批准前由另一家族的审查者审计。
 - **15 构建。** 写失败的测试，观察失败，写最少的代码，观察通过，重构；然后运行全量测试并粘贴输出，用户可见的变更还要附运行时证据。
-- **16–21 关卡。** 作者的家族来自会话记录中记录的模型，而不是请求的别名。`fc-qa-code` 以 one-clue 模式审查规格符合性和代码。审查者的记录是否满足关卡，只由 [SKILL.md][bof] 中的规范规则（*Cross-family audit at hard gates*）决定；如果审查者不可用、出错、触达限额，或其记录不合格，就由下一个不属于作者家族的候选接替；已验证的结论有效。遇到安全、护栏或内容过滤拒绝时，丢弃拒绝或半途输出，不修改任何进度文件、插件文件或本地工作记录，跳过本次派发已尝试过的候选，按优先级规则在会话内存中降低拒绝候选的优先级，并用下一个不属于作者家族的未尝试候选从零重启（没有剩余候选时记录 `GATE UNSATISFIED`；绝不回退到作者家族）。非关卡和编写派发中上报到调度器的故障也适用同样的从零切换，不改变主会话模型，若工作区文件已被修改则停止并报告受阻；被丢弃的编写尝试只有在记录和工作区状态均证明零改动时才不计入作者集合（缺失或不可读的记录使来源保持未知），而未上报失败就完成的宿主原生派发内回退无法被调度器拦截，但其实际服务的全部模型仍计入来源。CRITICAL 必须修复；IMPORTANT 修复或跟进；最多三轮修复。
+- **16–21 关卡。** 作者的家族来自会话记录中记录的模型，而不是请求的别名。`fc-qa-code` 以 one-clue 模式审查规格符合性和代码。审查者的记录是否满足关卡，只由 [gates-and-dispatch.md][gates] 中的规范规则（*Cross-family audit at hard gates*）决定，PM 在每次派发、审计或判定之前加载它，Just Do It 从不加载它；如果审查者不可用、出错、触达限额，或其记录不合格，就由下一个不属于作者家族的候选接替；已验证的结论有效。遇到安全、护栏或内容过滤拒绝时，丢弃拒绝或半途输出，不修改任何进度文件、插件文件或本地工作记录，跳过本次派发已尝试过的候选，按优先级规则在会话内存中降低拒绝候选的优先级，并用下一个不属于作者家族的未尝试候选从零重启（没有剩余候选时记录 `GATE UNSATISFIED`；绝不回退到作者家族）。非关卡和编写派发中上报到调度器的故障也适用同样的从零切换，不改变主会话模型，若工作区文件已被修改则停止并报告受阻；被丢弃的编写尝试只有在记录和工作区状态均证明零改动时才不计入作者集合（缺失或不可读的记录使来源保持未知），而未上报失败就完成的宿主原生派发内回退无法被调度器拦截，但其实际服务的全部模型仍计入来源。CRITICAL 必须修复；IMPORTANT 修复或跟进；最多三轮修复。
 
 - **22–28 交付。** `fc-ship` 在一个问题里请求所有缺失的批准，推送，并运行一个后台 `gh pr checks --watch`。失败交给 `fc-debug`，并在构建关卡下修复。合并前它重新检查 head 并确认其包含 base；用 `--match-head-commit` 合并，然后确认状态为 MERGED 且合并后的树等于 head 的树。目标达成后，`fc-clean` 删除任务凭据覆盖的内容，并对其余内容询问一次。
 
@@ -192,7 +192,7 @@ sequenceDiagram
 
 **已在仓库中验证**
 
-- Claude Code 运行的一切都是 Markdown：十一个技能、六个参考文件和七个角色提示词，外加一个输出静态 JSON 文件的会话钩子。代码是两个安装器、测试套件、CI 工作流，以及 wiki 发布器和检查器。
+- Claude Code 运行的一切都是 Markdown：十一个技能、八个参考文件和七个角色提示词，外加一个输出静态 JSON 文件的会话钩子。代码是两个安装器、测试套件、CI 工作流，以及 wiki 发布器和检查器。
 - 角色提示词和技能都不带 `model` 键，因此主代理运行用户选择的模型。代理的 frontmatter 已提交到仓库：`name`、`description`，六个被派发的角色还有 `tools:` 列表和 `disallowedTools: Agent, Skill`；每次编写或审查派发都显式设置模型。
 - 关卡失败即关闭：来源未知会让关卡不满足，单独运行的 `/fc-review` 或 `/fc-second-opinion` 不能替代关卡。
 - `/fc-review` 无论差异大小，每次审查都至少派发一个由选择器选定模型的审查视角（lens）；主会话自己写的笔记标注为同会话，永远不算作独立审查。
@@ -215,7 +215,7 @@ sequenceDiagram
 
 ## 从哪里开始阅读
 
-1. [fc-build-or-fix SKILL.md][bof]：约 125 行的完整控制模型。
+1. [fc-build-or-fix SKILL.md][bof]：约 90 行的控制模型；它按需加载的关卡、派发和 QA 规则在 [gates-and-dispatch.md][gates] 中。
 2. [run-discipline.md][run]、[design-check.md][design]，然后是 [gate-provenance.md][prov]。
 3. [complex-track.md][complex]：完整流水线，附一个实际示例。
 4. [fc-qa-code.md][qacode] 和 [fc-developer.md][dev]：被派发的角色收到什么、返回什么。
@@ -229,6 +229,7 @@ sequenceDiagram
 [prov]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-build-or-fix/reference/gate-provenance.md
 [survey]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-build-or-fix/reference/industry-survey.md
 [complex]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-build-or-fix/reference/complex-track.md
+[gates]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-build-or-fix/reference/gates-and-dispatch.md
 [meta]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-build-or-fix/reference/meta-work-cap.md
 [pm]: https://github.com/D0n9X1n/feature-crew/blob/main/agents/fc-pm.md
 [agents]: https://github.com/D0n9X1n/feature-crew/tree/main/agents

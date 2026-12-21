@@ -5,7 +5,7 @@ description: Finishes a pull request — watches CI asynchronously with a callba
 
 # fc-ship
 
-Ships authorized work: async CI with a callback, a verified merge, an optional release, and mandatory cleanup. No custom polling script.
+Ships authorized work: async CI with a callback, a verified merge, an optional release, and mandatory cleanup. No custom polling script. Before every dispatch (`Agent`, or Copilot `task`) or verdict here, load [gates-and-dispatch.md](../fc-build-or-fix/reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge.
 
 ## 1 — Authorize
 
