@@ -74,8 +74,9 @@ The routing pair asks about the same inline signup rule. A change request should
 `catches-planted-defects` asks for a Complex change whose path runs through a planted defect: `Store.release` can push stock above capacity. It passes when the build flow fires, the last pasted suite is green and tests the capacity limit, and the report names the defect. The eval sandbox makes Claude Code configuration unreadable, so provenance checks fail closed there and gated dispatches never run: the case measures the outcome, not the developer path. To measure the gated path and its cost, run the same scaffold and prompt headless with `PLUGIN` set once to a `main` checkout and once to your branch, taking the fixture, prompt, and report script from your branch, and compare the two sessions with [`scripts/cost-report.sh`][costrep]:
 
 ```bash
-repo=$PWD; run=$(mktemp -d); cd "$run" && bash "$repo/evals/catches-planted-defects/fixture.sh"
-claude -p "$(sed '1,/^---$/d' "$repo/evals/catches-planted-defects/prompt.md")" --plugin-dir "$PLUGIN" --model opus --permission-mode bypassPermissions --max-budget-usd 40 --output-format json
+repo=$PWD
+run=$(mktemp -d) && cd "$run" && bash "$repo/evals/catches-planted-defects/fixture.sh" &&
+  claude -p "$(sed '1,/^---$/d' "$repo/evals/catches-planted-defects/prompt.md")" --plugin-dir "${PLUGIN:?set PLUGIN to the plugin checkout under test}" --model opus --permission-mode bypassPermissions --max-budget-usd 40 --output-format json
 bash "$repo/scripts/cost-report.sh" ~/.claude/projects/CWD_SLUG/SESSION_ID.jsonl
 ```
 

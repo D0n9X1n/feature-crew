@@ -4063,6 +4063,15 @@ done
 # QA (v6.9.0): suite evidence lives in the trace, not the final message, and
 # a capacity-only fix without the requested feature must not pass.
 grep -qx 'focus: trace' "$t82b_pd/graders/suite-green.md" 2>/dev/null || t82b_err="$t82b_err planted:suite-green-not-trace"
+grep -qE 'hold.*confirm.*expire' "$t82b_pd/graders/capacity-defect-reported.md" 2>/dev/null \
+  || t82b_err="$t82b_err planted:report-ignores-feature"
+# The headless recipe runs with bypassPermissions, so a failed setup step must
+# stop it before it can start in the developer's checkout.
+for t82b_doc in wiki/Development-and-Release.md wiki/Development-and-Release-zh-CN.md; do
+  grep -qF 'run=$(mktemp -d) && cd "$run" && bash "$repo/evals/catches-planted-defects/fixture.sh" &&' "$t82b_doc" \
+    && grep -qF -- '--plugin-dir "${PLUGIN:?set PLUGIN to the plugin checkout under test}"' "$t82b_doc" \
+    || t82b_err="$t82b_err $t82b_doc:headless-recipe-not-guarded"
+done
 grep -qE 'hold.*confirm.*expire' "$t82b_pd/graders/suite-green.md" 2>/dev/null || t82b_err="$t82b_err planted:suite-green-ignores-feature-tests"
 { grep -qx 'type: llm' "$t82b_pd/graders/reservations-built.md" \
   && grep -qx 'focus: { source: file, path: inventory/reservations.py }' "$t82b_pd/graders/reservations-built.md"; } 2>/dev/null \
@@ -5813,6 +5822,19 @@ if [ -f "$t88_report" ]; then
     >> "$t88_fx/claude-stream/s1/subagents/agent-dev.jsonl"
   t88_check "Claude Code serving model from a stream event is listed" "$t88_fx/claude-stream/s1.jsonl" "$(printf '%s\n' "$t88_claude_want" \
     | sed "s/${t88_tab}claude-sonnet-5-5${t88_tab}1${t88_tab}/${t88_tab}claude-sonnet-5-5+other-3${t88_tab}1${t88_tab}/")"
+  # QA (v6.9.0, round 2): a Copilot completion without its start event still
+  # counts, and a Claude session without its main record cannot be conclusive.
+  mkdir -p "$t88_fx/copilot-nostart"
+  grep -v '"toolCallId":"c1","toolName":"task"' "$t88_fx/copilot/events.jsonl" > "$t88_fx/copilot-nostart/events.jsonl"
+  t88_check "Copilot CLI completion without its start event still counted" "$t88_fx/copilot-nostart/events.jsonl" "$(printf '%s\n' \
+    "$(printf '%s\n' "$t88_copilot_want" | sed -n '1p')" \
+    "fc-developer${t88_tab}-${t88_tab}claude-sonnet-5.5${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}1200" \
+    "$(printf '%s\n' "$t88_copilot_want" | sed -n '3p')" \
+    "run${t88_tab}dispatches=2${t88_tab}dispatch_total=2000${t88_tab}main_total=n/a${t88_tab}wall_clock_s=189${t88_tab}status=conclusive")"
+  mkdir -p "$t88_fx/claude-nomain" && cp -R "$t88_fx/claude/s1" "$t88_fx/claude-nomain/s1"
+  t88_check "Claude Code session without its main record is inconclusive" "$t88_fx/claude-nomain/s1" "$(printf '%s\n' \
+    "$(printf '%s\n' "$t88_claude_want" | sed -n '1p;3,4p')" \
+    "run${t88_tab}dispatches=2${t88_tab}dispatch_total=2020${t88_tab}main_total=n/a${t88_tab}wall_clock_s=260${t88_tab}status=inconclusive")"
   # Mutations: corrupt JSONL, or a path with no records, must exit non-zero.
   cp -R "$t88_fx/claude" "$t88_fx/claude-bad"
   printf '{bad json\n' >> "$t88_fx/claude-bad/s1/subagents/agent-qa.jsonl"

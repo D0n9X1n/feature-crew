@@ -111,20 +111,29 @@ def claude(main_file, session_dir):
     out = ([main[1]] if main else []) + [r[1] for r in rows]
     main_total = "n/a" if main is None else ("?" if main[2] is None else str(main[2]))
     totals = [r[2] for r in rows]
-    unknown = any(t is None for t in totals) or main_total == "?"
+    # Without the main record the PM's tokens and time are missing.
+    unknown = any(t is None for t in totals) or main_total in ("?", "n/a")
     return out, len(rows), (None if any(t is None for t in totals) else sum(totals)), main_total, unknown
 
 def copilot(events_file):
     ev = load(events_file)
     calls, order = {}, []
+    # A dispatch is a task call or any subagent event, so a completion whose
+    # start event is missing still counts.
     for e in ev:
         d = e.get("data") or {}
-        if e.get("type") == "tool.execution_start" and d.get("toolName") == "task":
-            cid = d.get("toolCallId")
-            args = d.get("arguments") or {}
-            calls[cid] = {"role": args.get("agent_type") or "unknown", "alias": args.get("model") or "-",
-                          "models": [], "total": None}
+        is_task = e.get("type") == "tool.execution_start" and d.get("toolName") == "task"
+        if not (is_task or e.get("type") in ("subagent.started", "subagent.completed")):
+            continue
+        cid = d.get("toolCallId")
+        if cid not in calls:
+            calls[cid] = {"role": "unknown", "alias": "-", "models": [], "total": None}
             order.append(cid)
+        if is_task:
+            args = d.get("arguments") or {}
+            calls[cid]["alias"] = args.get("model") or "-"
+            if calls[cid]["role"] == "unknown":
+                calls[cid]["role"] = args.get("agent_type") or "unknown"
     for e in ev:
         d = e.get("data") or {}
         cid = d.get("toolCallId") if e.get("type", "").startswith("subagent.") else d.get("parentToolCallId")

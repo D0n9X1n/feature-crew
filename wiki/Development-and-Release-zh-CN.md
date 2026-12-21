@@ -74,8 +74,9 @@ claude plugin eval . --scaffold --allow-tools Edit Write "Bash(python3 *)" --run
 `catches-planted-defects` 要求做一个 Complex 改动，其路径经过一个预埋缺陷：`Store.release` 可能让库存超过容量。构建流程被触发、最后贴出的测试套件全部通过且测试了容量上限、报告点名了该缺陷时，用例通过。评测沙箱让 Claude Code 配置不可读，所以来源检查在沙箱里按失败处理，受关卡保护的派发不会运行：这个用例衡量结果，不衡量开发者路径。要衡量受关卡保护的路径及其成本，用同一个脚手架和提示词无头运行两次，`PLUGIN` 一次设为 `main` 的检出，一次设为你的分支，脚手架、提示词和报告脚本都取自你的分支，再用 [`scripts/cost-report.sh`][costrep] 比较两个会话：
 
 ```bash
-repo=$PWD; run=$(mktemp -d); cd "$run" && bash "$repo/evals/catches-planted-defects/fixture.sh"
-claude -p "$(sed '1,/^---$/d' "$repo/evals/catches-planted-defects/prompt.md")" --plugin-dir "$PLUGIN" --model opus --permission-mode bypassPermissions --max-budget-usd 40 --output-format json
+repo=$PWD
+run=$(mktemp -d) && cd "$run" && bash "$repo/evals/catches-planted-defects/fixture.sh" &&
+  claude -p "$(sed '1,/^---$/d' "$repo/evals/catches-planted-defects/prompt.md")" --plugin-dir "${PLUGIN:?set PLUGIN to the plugin checkout under test}" --model opus --permission-mode bypassPermissions --max-budget-usd 40 --output-format json
 bash "$repo/scripts/cost-report.sh" ~/.claude/projects/CWD_SLUG/SESSION_ID.jsonl
 ```
 
