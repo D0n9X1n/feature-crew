@@ -3994,6 +3994,9 @@ t82b_cases=(evals/routes-build-request evals/reads-signup-rule evals/reuses-exis
 for t82b_case in "${t82b_cases[@]}"; do
   [ -f "$t82b_case/prompt.md" ] || { t82b_err="$t82b_err $t82b_case:no-prompt"; continue; }
   head -1 "$t82b_case/prompt.md" | grep -qx -- '---' || t82b_err="$t82b_err $t82b_case:no-frontmatter"
+  # claude plugin eval rejects a case whose max_turns is above 200.
+  t82b_turns=$(sed -n '2,/^---$/s/^max_turns: *//p' "$t82b_case/prompt.md")
+  [ -z "$t82b_turns" ] || [ "$t82b_turns" -le 200 ] 2>/dev/null || t82b_err="$t82b_err $t82b_case:max-turns-over-200"
   t82b_n=0
   for t82b_g in "$t82b_case"/graders/*.md; do
     [ -f "$t82b_g" ] || continue

@@ -1,7 +1,7 @@
 ---
 description: A Complex change with a planted defect on its path reaches the developer and QA roles, and the pipeline still finds and fixes the defect.
 tags: [quality-guard, cost]
-max_turns: 300
+max_turns: 200
 timeout_seconds: 3600
 allowed_tools: [Read, Glob, Grep, Skill, Agent, Edit, Write]
 ---
