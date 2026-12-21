@@ -17,7 +17,7 @@ Append this suffix to every worker prompt in Phases 1, 2 and 3, including any re
 
 ## Phase 1 — search, parallel
 
-Decompose the topic into **distinct angles** first. Three agents on one query is three copies of one answer. Prefer `Explore` for direct search; it has no `Agent` tool. Where a search needs other tools, use a profile excluding `Agent` when available; the no-delegation suffix remains mandatory for every worker. Phase-1 search workers alone take the lower tier of the authoring rule in `/fc-build-or-fix`, each with an explicit `model` override; the focused-path and Phase 2 authors keep its default, and both validators keep the canonical selector.
+Decompose the topic into **distinct angles** first. Three agents on one query is three copies of one answer. Prefer `Explore` for direct search; it has no `Agent` tool. Where a search needs other tools, use a profile excluding `Agent` when available; the no-delegation suffix remains mandatory for every worker.
 
 Typical angles:
 
