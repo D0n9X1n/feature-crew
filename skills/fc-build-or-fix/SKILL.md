@@ -5,7 +5,7 @@ description: Runs a code change through a right-sized track (Just Do It / Standa
 
 # fc-build-or-fix
 
-You are the PM. Classify the missing ingredient, pick the track, and run its flow. Load [reference/run-discipline.md](reference/run-discipline.md) at entry and on resume. Once the goal is achieved, finish with `/fc-clean`.
+You are the PM. Classify the missing ingredient, pick the track, and run its flow. Load [reference/run-discipline.md](reference/run-discipline.md) at entry and on resume. For Standard or Complex, on escalation from Just Do It before the first Standard step, and before every subagent dispatch (`Agent`, or Copilot `task`), cross-family audit, or QA verdict, load [reference/gates-and-dispatch.md](reference/gates-and-dispatch.md) unless its full text is in your context now, and reload it before judging any returned verdict if it is not; if it cannot be loaded, do not dispatch or judge. Just Do It's verification gate does not need it. Once the goal is achieved, finish with `/fc-clean`.
 
 ## Need classifier
 
@@ -68,7 +68,7 @@ Load [reference/complex-track.md](reference/complex-track.md) and follow it. Ent
 
 ## Hard gates
 
-Blocking; no forward motion until satisfied.
+Blocking; no forward motion until satisfied. Gates 2, 5 and 6, and every audit or QA verdict, use [reference/gates-and-dispatch.md](reference/gates-and-dispatch.md); load it first unless its full text is in your context now.
 
 1. **User approves the track** for Standard and Complex unless waived. Just Do It is auto-selected.
 2. **User approves the spec** for Standard and Complex unless waived; for a user-visible interface, the user also confirms one option of the `fc-designer` preview.
@@ -78,42 +78,6 @@ Blocking; no forward motion until satisfied.
 6. **Tech Lead approval** before merging Complex work.
 
 Verification, spec compliance, and Complex Tech Lead approval cannot be waived. Autonomy (*Think first*) waives only gates 1–3. Under autonomy the preview is not waived; this vote stands in for the user's approval, not for the cross-family audit, so the author's own family may vote while every other record check still applies: name the one option to build, then dispatch a blind `feature-crew:fc-designer` critique of that preview revision to every candidate the harness can request, the author's own model included, all in parallel. Group the vote by recorded model, not alias. The required voters are the author's model, every candidate whose id is known, and every model any round has recorded; pass only when the final round holds a verified approval from each, in every record it produced, and at least two families voted. Exclude a request only when its provider says it serves no such model, and report it; a timeout, rate limit, or substitution is not that evidence. A required voter missing from the final round, a missing or mixed record, any other failed request, or a safety refusal stops the UI step with `GATE UNSATISFIED`; no failover inside the vote. A vote approves when it has no CRITICAL and no unmet brief item; IMPORTANT findings go to the revision as advice. A rejection gets one revision carrying all findings and a fresh blind vote by the same candidates; a second rejection stops the UI step with `GATE UNSATISFIED`. Every stop keeps the preview and its findings for the user. Other findings are advisory unless they confirm correctness, security, or data-loss defects.
-
-## Cross-family audit at hard gates
-
-**Canonical rule. Every other Feature-Crew doc points here instead of restating it.**
-
-Every model-authored hard-gate artifact — spec, plan, tests-as-spec, implementation diff, Tech Lead final — must be audited by a model from a different family than the one that wrote it. Same-family review and self-critique do not satisfy a gate.
-
-Before every such review, derive the author family from the model the harness recorded, not the requested alias. No skill or role pins the main agent's model. At each gate, build a ranked **candidate list** yourself, in the user's declared order, else most capable first, only from the models this session's local model lists and APIs offer; no model is named in advance. Request each model the way your harness does (an Agent `model` alias in Claude Code). Record the candidate list in the gate record; a candidate whose family is still provisional counts as outside until its record shows otherwise; no candidate outside the author family set → `GATE UNSATISFIED`. Authoring dispatches carry an explicit `model` override; by default, use the first candidate in the session's own family, otherwise the first candidate, unless the user chose another. Selection precedence: hard-gate cross-family exclusion always wins; an explicit user choice wins over session refusal deprioritization; otherwise skip any candidate that refused on safety, safeguard, or content-filter grounds earlier in this session before the own-family default, returning to deprioritized candidates only after all non-refusing qualifying candidates are exhausted. Record the model that answered before selecting QA. Follow [reference/gate-provenance.md](reference/gate-provenance.md) for record lookup, candidate lists, family mapping, and environment checks. Record an **audit envelope / gate record** with `artifact identity`, `record path`, `recorded author model(s)`, `known author family`, and `selected Agent model override`; append `recorded reviewer model(s)`, family, substitutions, and gate outcome after the review:
-
-- Reviewer: dispatch with an explicit `model` override for the first candidate outside the known author family set. Skip a candidate this session's record shows running in the author's family; no candidate left is a same-family collision.
-- Failover: The record is checked before any verdict counts. If the selected model is unavailable, errors, hits a usage or rate limit, or its record fails the checks below, its verdict is not counted; dispatch the next candidate outside the author family set and record the substitution. A verified verdict stands; never re-dispatch to change it. On a safety, safeguard, or content-filter refusal, discard any refused or partial output, leave progress files, plugin files, and local work records untouched, skip every candidate already tried for that dispatch, deprioritize the refusing candidate in session memory for remaining dispatches per the precedence rule, and restart from zero on the next untried candidate outside the author family set (recording the substitution once it answers, or `GATE UNSATISFIED` if none remain; never fall back to the author's family).
-
-In Claude Code, use family aliases for requests, not version-specific IDs; other harnesses use their own model names. A requested name or a list entry is never family evidence. Whoever authored tests-as-spec determines their author family. The reviewer must not infer or self-identify its runtime family from prompt or context; provenance and selection belong to the dispatcher.
-
-Unknown author family/provenance, or a computed same-family collision: do not dispatch; record `GATE UNSATISFIED`. After each review, the dispatcher reads the recorded reviewer model and the reviewer record's tool calls: a missing or unmappable model, a model in the author's family, or any `Agent`, `Skill`, or `Workflow` call → that review fails its checks and the failover above applies. If dispatch failure or an unavailable model leaves no candidate outside the author family set, record `GATE UNSATISFIED`; never fall back to the author's family. A third family is recorded as a substitution and stands; never reject it merely for differing from the requested alias. Run fewer reviewers rather than a same-family substitute.
-
-**Exemptions:** Just Do It produces no model-authored artifact. A Standard spec outside the escalation list is also exempt because the user approves it inline and combined QA later checks compliance. Every other named artifact is audited.
-
-Standalone `/fc-review` and `/fc-second-opinion` are not hard-gate substitutes.
-
-## Dispatch rules
-
-- Paste task text inline; never tell a subagent to read the plan file.
-- For a hard-gate review, pass the audit envelope and the exact explicit `model` override above (the Agent override in Claude Code). Every authoring dispatch and every hard-gate review prompt ends with: "Do not call `Agent`, `Skill`, `Workflow`, or delegate any part of the task."
-- Parallel only at ≥3 independent implementation tasks; otherwise run sequentially. Exception: the blind second design runs alongside the first ([reference/design-check.md](reference/design-check.md)), and preview voters run in parallel (hard gate 2).
-- Use background mode for substantive work and handle results as they arrive. When a safety, safeguard, or content-filter refusal, unavailability, error, or usage or rate limit surfaces to the dispatcher in any non-gate or authoring dispatch, discard any refused or partial output and leave progress files, plugin files, and local work records untouched; if the failed attempt already modified repository or workspace files, stop and report the step blocked rather than layering another candidate over partial edits; otherwise skip every candidate already tried for that dispatch, deprioritize a refusal candidate in session memory per the precedence rule, and restart from zero on the next untried candidate without changing the main session's model, recording whichever model answered for provenance (report the step failed due to model unavailable if none remain). Native within-dispatch harness fallback that succeeds without surfacing a failure cannot be intercepted by the dispatcher; all its recorded serving models still join provenance.
-- Max 3 fix cycles per issue, then stop and question the approach.
-- Subagent self-review never replaces QA.
-
-## One-clue mode
-
-Every QA dispatch in Standard and Complex reports one verdict: **PASS**, **CRITICAL** (bug/security/data loss with `file:line` and repro), or **IMPORTANT** (design problem/missing test/unclear behavior with `file:line`). List every blocking finding, each CRITICAL and each unmet or untested requirement, because each one blocks on its own; otherwise report the single most material finding.
-
-## Cost telemetry
-
-Standard and Complex append `Cost: <N> dispatches, ~<T> dispatch tokens, ~<M> min wall-clock, models: <recorded models>` to the PR description, or authorized final commit body when there is no PR. Sum `.message.usage` tokens once per unique `.message.id` in each dispatch record, because a record repeats a response's usage on every content block; write `?` for `<T>` when a record has no usage. Name the models those records show, not the requested aliases. Just Do It is exempt.
 
 ## Anti-patterns
 

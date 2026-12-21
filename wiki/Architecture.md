@@ -63,7 +63,7 @@ flowchart TB
 
 | Component | Job | Key files | Evidence |
 |---|---|---|---|
-| fc-build-or-fix playbook | Makes the main session the PM: classifies the need, picks a track, runs it, enforces the hard gates, and selects reviewers. Loads run discipline (feedback checks, a checkpoint, the smallest-change rules, runtime proof) at entry. `fc-pm.md` only points here. | [SKILL.md][bof], [reference/][ref], [fc-pm.md][pm] | SKILL.md: *Need classifier*, *Step 1*, *Hard gates*, *Cross-family audit at hard gates*; [run-discipline.md][run] |
+| fc-build-or-fix playbook | Makes the main session the PM: classifies the need, picks a track, runs it, enforces the hard gates, and selects reviewers. Loads run discipline (feedback checks, a checkpoint, the smallest-change rules, runtime proof) at entry. `fc-pm.md` only points here. | [SKILL.md][bof], [reference/][ref], [fc-pm.md][pm] | SKILL.md: *Need classifier*, *Step 1*, *Hard gates*; [gates-and-dispatch.md][gates]: *Cross-family audit at hard gates*; [run-discipline.md][run] |
 | Routed skills | Each resolves one missing ingredient and returns it to the caller; `fc-research` also has a focused path for one bounded question | [research][research], [grill-me][grill], [brainstorm][brain], [second-opinion][second], [debug][debug] | SKILL.md: *Need classifier*; fc-research: *Focused path* |
 | Role prompts | Subagent briefs: the architect writes a plan (≤500 lines), the developer does one TDD task with the smallest complete change, `fc-qa-spec` and `fc-qa-code` each return one verdict that lists every blocking finding (`fc-qa-code` also checks lean and scale), the tech lead reviews Complex work as a whole, and the designer writes the UI/UX brief and critiques the running UI. All six carry a committed least-privilege `tools:` list and `disallowedTools: Agent, Skill` | [agents/][agents] | [complex-track.md][complex]: *Flow* |
 | fc-ship | Asks for each approval separately, runs one background CI watch, squash-merges only the verified head, optionally releases, and hands off to fc-clean | [SKILL.md][ship] | fc-ship: sections 1–7 |
@@ -143,7 +143,7 @@ sequenceDiagram
 - **4–5 Track.** Standard fits one coherent feature. Just Do It is ruled out when the change touches the escalation list: runtime behavior, config, auth, secrets, persistence, public API, or deploy behavior.
 - **6–14 Spec.** Think first: the PM surveys industry practice through `fc-research` per [industry-survey.md][survey], where every claim cites a URL, publisher, and date and a better approach that needs a stated requirement relaxed becomes a trade-off row the user decides; then `fc-brainstorm` returns three approaches and a recommendation, and `fc-grill-me` settles the direction and open decisions in at least one round. The bullet spec lists purpose, files, a component map, 3–8 behaviors, the must-pass suite command, and non-goals. The panel is the design's second opinion; only after an explicit skip does a blind second designer run instead. A spec that touches the escalation list is audited by a reviewer from another family before the user approves it.
 - **15 Build.** Failing test, observed failure, minimal code, observed pass, refactor; then the full suite with pasted output, and runtime proof for user-visible changes.
-- **16–21 Gate.** The author's family comes from the model the transcript recorded, not the requested alias. `fc-qa-code` reviews spec compliance and code in one-clue mode. Whether the reviewer's record satisfies the gate is decided only by the canonical rule in [SKILL.md][bof] (*Cross-family audit at hard gates*); if the reviewer is unavailable, errors, hits a limit, or its record fails, the next candidate outside the author family takes over; a verified verdict stands. On a safety, safeguard, or content-filter refusal, discard any refused or partial output, leave progress files, plugin files, and local work records untouched, skip already-tried candidates, deprioritize the refusing candidate in session memory per the precedence rule, and restart from zero on the next untried candidate outside the author family (`GATE UNSATISFIED` if none remain; never fall back to the author's family). The same clean-slate failover applies to surfaced failures in non-gate and authoring dispatches without changing the main session's model, stopping blocked if workspace files were already modified; a discarded authoring attempt leaves the author set only when its record and workspace state prove zero artifact changes (missing/unreadable records keep provenance unknown), and uninterrupted native within-dispatch harness fallback cannot be intercepted while all its serving models join provenance. CRITICAL is fixed; IMPORTANT is fixed or followed up; at most three fix cycles.
+- **16–21 Gate.** The author's family comes from the model the transcript recorded, not the requested alias. `fc-qa-code` reviews spec compliance and code in one-clue mode. Whether the reviewer's record satisfies the gate is decided only by the canonical rule in [gates-and-dispatch.md][gates] (*Cross-family audit at hard gates*), which the PM loads before every dispatch, audit, or verdict and which Just Do It never loads; if the reviewer is unavailable, errors, hits a limit, or its record fails, the next candidate outside the author family takes over; a verified verdict stands. On a safety, safeguard, or content-filter refusal, discard any refused or partial output, leave progress files, plugin files, and local work records untouched, skip already-tried candidates, deprioritize the refusing candidate in session memory per the precedence rule, and restart from zero on the next untried candidate outside the author family (`GATE UNSATISFIED` if none remain; never fall back to the author's family). The same clean-slate failover applies to surfaced failures in non-gate and authoring dispatches without changing the main session's model, stopping blocked if workspace files were already modified; a discarded authoring attempt leaves the author set only when its record and workspace state prove zero artifact changes (missing/unreadable records keep provenance unknown), and uninterrupted native within-dispatch harness fallback cannot be intercepted while all its serving models join provenance. CRITICAL is fixed; IMPORTANT is fixed or followed up; at most three fix cycles.
 
 - **22–28 Ship.** `fc-ship` asks for every missing approval in one question, pushes, and runs one background `gh pr checks --watch`. A failure goes to `fc-debug` and is fixed under the build gates. Before merging it re-checks the head and confirms it contains the base; it merges with `--match-head-commit`, then confirms MERGED and that the merged tree equals the head. Once the goal is achieved, `fc-clean` removes what the task's receipts cover and asks once about the rest.
 
@@ -177,7 +177,7 @@ These block forward motion until satisfied:
 5. Implementation matches the approved spec
 6. Tech Lead approval before merging Complex work
 
-Verification, spec compliance, and Complex Tech Lead approval cannot be waived. File count is only a warning signal: a mirrored low-risk change across several files can be Just Do It, while a one-line runtime, config, API, or deploy change cannot. The canonical gates, escalation list, and reviewer rules live in [fc-build-or-fix SKILL.md][bof]; this section summarizes them.
+Verification, spec compliance, and Complex Tech Lead approval cannot be waived. File count is only a warning signal: a mirrored low-risk change across several files can be Just Do It, while a one-line runtime, config, API, or deploy change cannot. The canonical gates and escalation list live in [fc-build-or-fix SKILL.md][bof], and the reviewer rules in [gates-and-dispatch.md][gates]; this section summarizes them.
 
 Principles that hold on every track:
 
@@ -192,7 +192,7 @@ Principles that hold on every track:
 
 **Verified in the repository**
 
-- Everything Claude Code runs is Markdown: eleven skills, six reference files, and seven role prompts, plus one session hook that prints a static JSON file. The code is the two installers, the suite, the CI workflows, and the wiki publisher and checker.
+- Everything Claude Code runs is Markdown: eleven skills, eight reference files, and seven role prompts, plus one session hook that prints a static JSON file. The code is the two installers, the suite, the CI workflows, and the wiki publisher and checker.
 - Role prompts and skills carry no `model` key, so the main agent runs the model the user chose. Agent frontmatter is committed: `name`, `description`, and on the six dispatched roles a `tools:` list plus `disallowedTools: Agent, Skill`; every authoring or review dispatch sets its model explicitly.
 - Gates fail closed: unknown provenance leaves a gate unsatisfied, and standalone `/fc-review` or `/fc-second-opinion` runs are not gate substitutes.
 - `/fc-review` dispatches at least one selector-chosen lens for every review, whatever the diff size; notes the main session writes itself are labeled same-session and never count as the independent review.
@@ -215,7 +215,7 @@ Principles that hold on every track:
 
 ## Where to start reading
 
-1. [fc-build-or-fix SKILL.md][bof]: the whole control model in about 125 lines.
+1. [fc-build-or-fix SKILL.md][bof]: the control model in about 90 lines; the gate, dispatch, and QA rules it loads on demand are in [gates-and-dispatch.md][gates].
 2. [run-discipline.md][run], [design-check.md][design], then [gate-provenance.md][prov].
 3. [complex-track.md][complex]: the full pipeline, with a worked example.
 4. [fc-qa-code.md][qacode] and [fc-developer.md][dev]: what dispatched roles receive and return.
@@ -229,6 +229,7 @@ Principles that hold on every track:
 [prov]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-build-or-fix/reference/gate-provenance.md
 [survey]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-build-or-fix/reference/industry-survey.md
 [complex]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-build-or-fix/reference/complex-track.md
+[gates]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-build-or-fix/reference/gates-and-dispatch.md
 [meta]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-build-or-fix/reference/meta-work-cap.md
 [pm]: https://github.com/D0n9X1n/feature-crew/blob/main/agents/fc-pm.md
 [agents]: https://github.com/D0n9X1n/feature-crew/tree/main/agents

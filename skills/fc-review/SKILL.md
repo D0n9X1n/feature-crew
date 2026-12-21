@@ -7,7 +7,7 @@ disallowed-tools: Write Edit NotebookEdit
 
 # fc-review
 
-Reviews something that already exists. Read-only by policy: do not edit files or mutate repository state through any tool, including shell commands or delegated workers. Frontmatter removes `Write`, `Edit`, and `NotebookEdit` only for the turn that loads the skill. Bash and PowerShell remain write-capable when available; this is not enforced isolation. Reapply the policy after user replies and include it in every worker prompt. This skill cannot approve or block a gate. It reports; the human decides.
+Reviews something that already exists. Read-only by policy: do not edit files or mutate repository state through any tool, including shell commands or delegated workers. Frontmatter removes `Write`, `Edit`, and `NotebookEdit` only for the turn that loads the skill. Bash and PowerShell remain write-capable when available; this is not enforced isolation. Reapply the policy after user replies and include it in every worker prompt. This skill cannot approve or block a gate. It reports; the human decides. Before every dispatch (`Agent`, or Copilot `task`) or verdict here, load [gates-and-dispatch.md](../fc-build-or-fix/reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge.
 
 ## 1 — Establish the artifact
 

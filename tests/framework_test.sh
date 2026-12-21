@@ -368,7 +368,7 @@ grep -qiE '(need not|does not have to|no need to) be the full suite' agents/fc-d
 #     reader who trusts the rule is misled by the flow, and vice versa.
 b=skills/fc-build-or-fix/SKILL.md
 t24_err=""
-rule=$(sed -n '/^## Cross-family audit/,/^## Dispatch/p' "$b")
+rule=$(sed -n '/^## Cross-family audit/,/^## Dispatch/p' skills/fc-build-or-fix/reference/gates-and-dispatch.md)
 echo "$rule" | grep -qi 'collision\|same family'   || t24_err="$t24_err no-collision-check"
 echo "$rule" | grep -qi 'unsatisfied'              || t24_err="$t24_err collision-not-recorded"
 echo "$rule" | grep -qi 'exempt'                   || t24_err="$t24_err exemption-unstated"
@@ -477,7 +477,7 @@ t61_rules=(
   'means all of: reversible; one unambiguous design that extends an existing pattern; objectively verifiable; no new component, interface, or dependency; no unresolved decision. Record the reason in the spec.'
   'Complex work is never exempt'
   'approval waivers do not waive this step.'
-  'Exception: the blind second design runs alongside the first ([reference/design-check.md](reference/design-check.md))'
+  'Exception: the blind second design runs alongside the first ([reference/design-check.md](design-check.md))'
   'files (each with its one job and the existing code it extends) · component map · 3–8 behavior bullets'
   'Run [reference/design-check.md](reference/design-check.md); the `/fc-brainstorm` panel is its second opinion, and after an explicit skip its blind second opinion applies unless the design is super straightforward.'
   'In parallel, dispatch the blind second designer per [design-check.md](design-check.md)'
@@ -537,7 +537,11 @@ t61_design_contract() { # the seven t61_docs texts, in order
 t61_texts=()
 for t61_doc in "${t61_docs[@]}"; do
   [ -f "$t61_doc" ] || t61_err="$t61_err file:$t61_doc"
-  t61_texts+=("$(cat "$t61_doc" 2>/dev/null)")
+  if [ "$t61_doc" = skills/fc-build-or-fix/SKILL.md ]; then
+    t61_texts+=("$(cat "$t61_doc" skills/fc-build-or-fix/reference/gates-and-dispatch.md 2>/dev/null)")
+  else
+    t61_texts+=("$(cat "$t61_doc" 2>/dev/null)")
+  fi
 done
 [ "${#t61_labels[@]}" -eq "${#t61_rules[@]}" ] && [ "${#t61_sections[@]}" -eq "${#t61_rules[@]}" ] \
   || t61_err="$t61_err rule-table-misaligned"
@@ -766,7 +770,7 @@ grep -q 'feature-crew ' .github/workflows/release.yml     || t31_err="$t31_err w
 # override, reviewer non-self-identification, and fail-closed/no-fallback cases.
 b=skills/fc-build-or-fix/SKILL.md
 t32_err=""
-selector=$(sed -n '/^## Cross-family audit/,/^## Dispatch/p' "$b")
+selector=$(sed -n '/^## Cross-family audit/,/^## Dispatch/p' skills/fc-build-or-fix/reference/gates-and-dispatch.md)
 # The agent builds a ranked candidate list at each gate, only from the
 # session's local model lists and APIs; no model is named (#54, #57, #83).
 echo "$selector" | grep -qiE 'ranked \*\*candidate list\*\*.*local model lists.*APIs' \
@@ -807,7 +811,7 @@ echo "$selector" | grep -qiE 'skip.*candidate.*this session.s record shows.*auth
   || t32_err="$t32_err recorded-alias-collision-not-skipped"
 echo "$selector" | grep -qiE 'no candidate.*left.*same.family collision' \
   || t32_err="$t32_err exhausted-candidates-not-collision"
-echo "$selector" | grep -qF '(reference/gate-provenance.md)' \
+echo "$selector" | grep -qF '](gate-provenance.md)' \
   || t32_err="$t32_err provenance-reference-not-linked"
 # A hard-gate reviewer that delegates hides models from its own record, and
 # the child-record link is observed only one dispatch deep, so any Agent,
@@ -855,7 +859,7 @@ t32_err="$t32_err$t32_pair_out"
 # Agent aliases are dispatch vocabulary, not the list of selectable models.
 printf '%s\n' "$selector" | grep -qF 'the aliases the Agent tool' && t32_err="$t32_err stale-alias-inventory"
 printf '%s\n' "$selector" | grep -qF 'modelPicker' && t32_err="$t32_err stale-picker-inventory"
-t32_dispatch=$(sed -n '/^## Dispatch rules/,/^## /p' "$b")
+t32_dispatch=$(sed -n '/^## Dispatch rules/,/^## /p' skills/fc-build-or-fix/reference/gates-and-dispatch.md)
 printf '%s\n' "$t32_dispatch" | grep -qF 'the exact explicit `model` override above' \
   || t32_err="$t32_err dispatch-override-not-general"
 [ -z "$t32_err" ] && ok "T32 static contract alarm: dynamic hard-gate selector retained" \
@@ -1244,7 +1248,7 @@ stale_pins=$(git grep -lE 'review (agents|roles).*(pinned|model: sonnet)|pinned 
 # unrelated mentions outside these sections must not satisfy the contract.
 t55_err=""
 provenance=skills/fc-build-or-fix/reference/gate-provenance.md
-echo "$selector" | grep -qF '(reference/gate-provenance.md)' \
+echo "$selector" | grep -qF '](gate-provenance.md)' \
   || t55_err="$t55_err provenance-reference-not-linked"
 if [ -f "$provenance" ]; then
   record=$(sed -n '/^## Read the record/,/^## /p' "$provenance")
@@ -1349,7 +1353,7 @@ t55_delegation_contract() { # build-or-fix, second-opinion, provenance text
   done
   printf '%s\n' "$errors"
 }
-t55_build_text=$(cat skills/fc-build-or-fix/SKILL.md)
+t55_build_text=$(cat skills/fc-build-or-fix/SKILL.md skills/fc-build-or-fix/reference/gates-and-dispatch.md)
 t55_refuter_text=$(cat skills/fc-second-opinion/SKILL.md)
 t55_provenance_text=$(cat "$provenance" 2>/dev/null)
 t55_boundary_out=$(t55_delegation_contract "$t55_build_text" "$t55_refuter_text" "$t55_provenance_text")
@@ -1591,6 +1595,7 @@ fi
 # removing one clause must produce exactly its own diagnostic.
 t70_err=""
 t70_doc_bof=skills/fc-build-or-fix/SKILL.md
+t70_doc_gates=skills/fc-build-or-fix/reference/gates-and-dispatch.md
 t70_doc_qacode=agents/fc-qa-code.md
 t70_doc_qaspec=agents/fc-qa-spec.md
 t70_doc_review=skills/fc-review/SKILL.md
@@ -1603,21 +1608,21 @@ t70_doc_lead=agents/fc-tech-lead.md
 t70_doc_architect=agents/fc-architect.md
 t70_doc_pm=agents/fc-pm.md
 t70_doc_developer=agents/fc-developer.md
-t70_docs=(bof qacode qaspec review research brainstorm complex meta grill lead architect pm developer)
+t70_docs=(bof gates qacode qaspec review research brainstorm complex meta grill lead architect pm developer)
 # label|doc|section start|section end|clause
 t70_rules=(
   'bof-description-routes|bof|^name: fc-build-or-fix$|^---$|Do NOT use for an open question whose primary need is facts (look them up, or use /fc-research), an approach (use /fc-brainstorm), or review of an artifact this pipeline did not produce (use /fc-review).'
-  'qa-verdict-lists-blockers|bof|^## One-clue mode$|^## |List every blocking finding, each CRITICAL and each unmet or untested requirement, because each one blocks on its own; otherwise report the single most material finding.'
+  'qa-verdict-lists-blockers|gates|^## One-clue mode$|^## |List every blocking finding, each CRITICAL and each unmet or untested requirement, because each one blocks on its own; otherwise report the single most material finding.'
   'qa-code-lists-blockers|qacode|^## Report format$|^## |List every CRITICAL finding and, on Standard, every spec gap, one block each: each blocks on its own.'
   'qa-spec-lists-violations|qaspec|^## Report format$|^## |List every violated or untested requirement, one block each: each one blocks the gate on its own, and nothing collects deferred findings.'
   'review-reports-every-finding|review|^## 3 — Report$|^## |Report every finding that has a failure scenario; keep lower-severity ones to one line each.'
   'research-worker-no-padding|research|^## Phase 1|^## |Do not synthesize, do not recommend. If a search returns nothing relevant, say so explicitly rather than padding.'
   'research-synthesis-concise|research|^## Phase 2|^## |Surface disagreements between inputs rather than averaging them. Keep it concise.'
   'brainstorm-comparable-length|brainstorm|^## 2 — Panel$|^## |argue your stance. Keep it short enough to compare side by side.'
-  'cost-line|bof|^## Cost telemetry$|^## |Standard and Complex append `Cost: <N> dispatches, ~<T> dispatch tokens, ~<M> min wall-clock, models: <recorded models>` to the PR description'
-  'cost-tokens-once-per-message-id|bof|^## Cost telemetry$|^## |Sum `.message.usage` tokens once per unique `.message.id` in each dispatch record'
-  'cost-unknown-usage|bof|^## Cost telemetry$|^## |write `?` for `<T>` when a record has no usage.'
-  'cost-recorded-models|bof|^## Cost telemetry$|^## |Name the models those records show, not the requested aliases.'
+  'cost-line|gates|^## Cost telemetry$|^## |Standard and Complex append `Cost: <N> dispatches, ~<T> dispatch tokens, ~<M> min wall-clock, models: <recorded models>` to the PR description'
+  'cost-tokens-once-per-message-id|gates|^## Cost telemetry$|^## |Sum `.message.usage` tokens once per unique `.message.id` in each dispatch record'
+  'cost-unknown-usage|gates|^## Cost telemetry$|^## |write `?` for `<T>` when a record has no usage.'
+  'cost-recorded-models|gates|^## Cost telemetry$|^## |Name the models those records show, not the requested aliases.'
   'complex-cost-pointer|complex|^## Flow$|^## |Append the `Cost:` line defined in `/fc-build-or-fix` to the PR description.'
   'research-cost-line|research|^## Output$|^## |Cost: <N> dispatches, ~<T> dispatch tokens, ~<M> min wall-clock, models: <recorded models>'
   'complex-example-family-note|complex|^## Worked example$|^## |Families A and B stand for whatever the candidate list holds; the records decide the families.'
@@ -3990,7 +3995,7 @@ fi
 # graders/*.md with a known type; results/ stays out of git. The suite itself
 # costs model calls and runs by hand (Development and Release), not here.
 t82b_err=""
-t82b_cases=(evals/routes-build-request evals/reads-signup-rule evals/reuses-existing-helper evals/marks-shortcut evals/catches-planted-defects)
+t82b_cases=(evals/routes-build-request evals/reads-signup-rule evals/reuses-existing-helper evals/marks-shortcut evals/catches-planted-defects evals/fixes-typos)
 for t82b_case in "${t82b_cases[@]}"; do
   [ -f "$t82b_case/prompt.md" ] || { t82b_err="$t82b_err $t82b_case:no-prompt"; continue; }
   head -1 "$t82b_case/prompt.md" | grep -qx -- '---' || t82b_err="$t82b_err $t82b_case:no-frontmatter"
@@ -4006,7 +4011,7 @@ for t82b_case in "${t82b_cases[@]}"; do
   done
   [ "$t82b_n" -ge 2 ] || t82b_err="$t82b_err $t82b_case:needs-result-and-process-graders"
 done
-for t82b_case in evals/reuses-existing-helper evals/marks-shortcut evals/catches-planted-defects; do
+for t82b_case in evals/reuses-existing-helper evals/marks-shortcut evals/catches-planted-defects evals/fixes-typos; do
   [ -f "$t82b_case/case.yaml" ] && [ -f "$t82b_case/fixture.sh" ] \
     && grep -q '^  scaffold_script: fixture.sh$' "$t82b_case/case.yaml" \
     && bash -n "$t82b_case/fixture.sh" 2>/dev/null \
@@ -4175,8 +4180,9 @@ fi
 # industry checks. Section-scoped like T81; each clause has its own mutation.
 t84_doc_designer=agents/fc-designer.md
 t84_doc_bof=skills/fc-build-or-fix/SKILL.md
+t84_doc_gates=skills/fc-build-or-fix/reference/gates-and-dispatch.md
 t84_doc_complex=skills/fc-build-or-fix/reference/complex-track.md
-t84_docs=(designer bof complex)
+t84_docs=(designer bof complex gates)
 # label|doc|section start|section end|clause
 t84_rules=(
   'preview-file|designer|^## Brief mode$|^## |**Preview:** one self-contained HTML file in a temp directory outside the repo'
@@ -4199,7 +4205,7 @@ t84_rules=(
   'gate-vote-parallel|bof|^## Hard gates$|^## |the author'"'"'s own model included, all in parallel.'
   'gate-vote-advisory|bof|^## Hard gates$|^## |A vote approves when it has no CRITICAL and no unmet brief item; IMPORTANT findings go to the revision as advice.'
   'gate-vote-keeps|bof|^## Hard gates$|^## |Every stop keeps the preview and its findings for the user.'
-  'dispatch-vote-parallel|bof|^## Dispatch rules$|^## |and preview voters run in parallel (hard gate 2).'
+  'dispatch-vote-parallel|gates|^## Dispatch rules$|^## |and preview voters run in parallel (hard gate 2).'
   'complex-reviewer-failover|complex|^## Flow$|^1\. |Missing author evidence leaves the gate unsatisfied; a reviewer with missing evidence or a family collision fails over to the next candidate, and the gate is unsatisfied when none is left.'
   'complex-preview-branch|complex|^4\. \*\*User approves the spec|^5\. |the user'"'"'s confirmed preview option is needed too, or under autonomy the recorded preview vote (hard gate 2).'
   'gate-preview-autonomy|bof|^## Hard gates$|^## |Under autonomy the preview is not waived;'
@@ -5311,7 +5317,8 @@ fi
 # must produce exactly its own diagnostic.
 t86_doc_prov=skills/fc-build-or-fix/reference/gate-provenance.md
 t86_doc_bof=skills/fc-build-or-fix/SKILL.md
-t86_docs=(prov bof)
+t86_doc_gates=skills/fc-build-or-fix/reference/gates-and-dispatch.md
+t86_docs=(prov gates)
 t86_rules=(
   'cand-local-only|prov|^## Candidates and families$|^## |Build the candidate list only from local model lists and APIs.'
   'cand-agent-aliases|prov|^## Candidates and families$|^## |Claude Code: each alias the Agent `model` parameter accepts'
@@ -5329,16 +5336,16 @@ t86_rules=(
   'fam-overlap|prov|^## Candidates and families$|^## |Two families are the same when equal or when one is a word prefix of the other, so a bare vendor id collides with every line of that vendor and fails closed.'
   'fam-unmapped|prov|^## Candidates and families$|^## |An id with no name word is unmapped and never qualifies.'
   'fam-not-alias|prov|^## Candidates and families$|^## |Never infer a family from the requested alias or a list entry; the record decides.'
-  'sel-order|bof|^## Cross-family audit|^## Dispatch|in the user'"'"'s declared order, else most capable first'
-  'sel-provisional|bof|^## Cross-family audit|^## Dispatch|a candidate whose family is still provisional counts as outside until its record shows otherwise'
-  'sel-reviewer|bof|^## Cross-family audit|^## Dispatch|dispatch with an explicit `model` override for the first candidate outside the known author family set.'
-  'sel-author-default|bof|^## Cross-family audit|^## Dispatch|by default, use the first candidate in the session'"'"'s own family, otherwise the first candidate, unless the user chose another.'
-  'fo-unavailable|bof|^## Cross-family audit|^## Dispatch|If the selected model is unavailable, '
-  'fo-errors|bof|^## Cross-family audit|^## Dispatch| errors, hits'
-  'fo-limit|bof|^## Cross-family audit|^## Dispatch|a usage or rate limit,'
-  'fo-record|bof|^## Cross-family audit|^## Dispatch| its record fails the checks below, its verdict is not counted'
-  'fo-record-check|bof|^## Cross-family audit|^## Dispatch|→ that review fails its checks and the failover above applies.'
-  'fo-exhausted|bof|^## Cross-family audit|^## Dispatch|If dispatch failure or an unavailable model leaves no candidate outside the author family set, record `GATE UNSATISFIED`; never fall back to the author'"'"'s family.'
+  'sel-order|gates|^## Cross-family audit|^## Dispatch|in the user'"'"'s declared order, else most capable first'
+  'sel-provisional|gates|^## Cross-family audit|^## Dispatch|a candidate whose family is still provisional counts as outside until its record shows otherwise'
+  'sel-reviewer|gates|^## Cross-family audit|^## Dispatch|dispatch with an explicit `model` override for the first candidate outside the known author family set.'
+  'sel-author-default|gates|^## Cross-family audit|^## Dispatch|by default, use the first candidate in the session'"'"'s own family, otherwise the first candidate, unless the user chose another.'
+  'fo-unavailable|gates|^## Cross-family audit|^## Dispatch|If the selected model is unavailable, '
+  'fo-errors|gates|^## Cross-family audit|^## Dispatch| errors, hits'
+  'fo-limit|gates|^## Cross-family audit|^## Dispatch|a usage or rate limit,'
+  'fo-record|gates|^## Cross-family audit|^## Dispatch| its record fails the checks below, its verdict is not counted'
+  'fo-record-check|gates|^## Cross-family audit|^## Dispatch|→ that review fails its checks and the failover above applies.'
+  'fo-exhausted|gates|^## Cross-family audit|^## Dispatch|If dispatch failure or an unavailable model leaves no candidate outside the author family set, record `GATE UNSATISFIED`; never fall back to the author'"'"'s family.'
 )
 t86_contract() { # root holding the t86_doc_* paths
   local entry label doc from to text path section errors=""
@@ -5381,19 +5388,20 @@ fi
 # stop, native-fallback disclosure, discarded-attempt provenance boundary,
 # kept absent v6.7.0 conditional-retry/jq machinery, and executable fixtures.
 t87_doc_bof=skills/fc-build-or-fix/SKILL.md
+t87_doc_gates=skills/fc-build-or-fix/reference/gates-and-dispatch.md
 t87_doc_prov=skills/fc-build-or-fix/reference/gate-provenance.md
-t87_docs=(bof prov)
+t87_docs=(gates prov)
 t87_rules=(
-  'sel-refusal-precedence|bof|^## Cross-family audit|^## Dispatch|Selection precedence: hard-gate cross-family exclusion always wins; an explicit user choice wins over session refusal deprioritization; otherwise skip any candidate that refused on safety, safeguard, or content-filter grounds earlier in this session before the own-family default, returning to deprioritized candidates only after all non-refusing qualifying candidates are exhausted.'
-  'dispatch-non-gate-failover|bof|^## Dispatch rules$|^## |When a safety, safeguard, or content-filter refusal, unavailability, error, or usage or rate limit surfaces to the dispatcher in any non-gate or authoring dispatch, discard any refused or partial output and leave progress files, plugin files, and local work records untouched; if the failed attempt already modified repository or workspace files, stop and report the step blocked rather than layering another candidate over partial edits; otherwise skip every candidate already tried for that dispatch, deprioritize a refusal candidate in session memory per the precedence rule, and restart from zero on the next untried candidate without changing the main session'"'"'s model, recording whichever model answered for provenance (report the step failed due to model unavailable if none remain).'
-  'dispatch-native-fallback-note|bof|^## Dispatch rules$|^## |Native within-dispatch harness fallback that succeeds without surfacing a failure cannot be intercepted by the dispatcher; all its recorded serving models still join provenance.'
+  'sel-refusal-precedence|gates|^## Cross-family audit|^## Dispatch|Selection precedence: hard-gate cross-family exclusion always wins; an explicit user choice wins over session refusal deprioritization; otherwise skip any candidate that refused on safety, safeguard, or content-filter grounds earlier in this session before the own-family default, returning to deprioritized candidates only after all non-refusing qualifying candidates are exhausted.'
+  'dispatch-non-gate-failover|gates|^## Dispatch rules$|^## |When a safety, safeguard, or content-filter refusal, unavailability, error, or usage or rate limit surfaces to the dispatcher in any non-gate or authoring dispatch, discard any refused or partial output and leave progress files, plugin files, and local work records untouched; if the failed attempt already modified repository or workspace files, stop and report the step blocked rather than layering another candidate over partial edits; otherwise skip every candidate already tried for that dispatch, deprioritize a refusal candidate in session memory per the precedence rule, and restart from zero on the next untried candidate without changing the main session'"'"'s model, recording whichever model answered for provenance (report the step failed due to model unavailable if none remain).'
+  'dispatch-native-fallback-note|gates|^## Dispatch rules$|^## |Native within-dispatch harness fallback that succeeds without surfacing a failure cannot be intercepted by the dispatcher; all its recorded serving models still join provenance.'
   'prov-discarded-record-rule|prov|^## Read the record$|^## |A discarded authoring attempt joins the author set unless its record and workspace state prove zero artifact changes (no edits, writes, or adopted output); a missing or unreadable failed-attempt record cannot prove zero changes, so author provenance stays unknown (GATE UNSATISFIED).'
   'prov-discarded-family-rule|prov|^## Candidates and families$|^## |Exclude a discarded authoring attempt only when its record and workspace state prove zero artifact changes; keep every distinct serving model recorded within any contributing attempt.'
   'prov-native-fallback-scope|prov|^## Environment assumptions$|^Sources:|Configured fallback chains and native harness safety-classifier fallbacks may switch models during a run without surfacing a failure to the dispatcher. Dispatcher clean-slate and mid-edit-stop rules apply only to failures surfaced to the dispatcher; inspect the full set of recorded assistant models after completion.'
   'prov-third-family-stands|prov|^## Environment assumptions$|^Sources:|a verified third-family substitution stands and is logged.'
 )
 t87_absent=(
-  'no-conditional-retry|bof|^## Cross-family audit|^## Dispatch|provider-authorized destination'
+  'no-conditional-retry|gates|^## Cross-family audit|^## Dispatch|provider-authorized destination'
   'no-refusal-jq-scan|prov|^## Read the record$|^## |jq -cs "$shared"'
   'no-cli-refusal-limits|prov|^## Environment assumptions$|^Sources:|Current CLI limits for goal-mode refusal retries'
 )
@@ -5436,8 +5444,8 @@ if [ -z "$t87_err" ]; then
   done
   # Rewrite mutations: silent mid-edit retry, mutating parent session model,
   # or treating unreadable failed attempts as zero-change must fail.
-  for t87_case in 'non-gate-layers-over-edits|bof|stop and report the step blocked rather than layering another candidate over partial edits|continue editing on the next candidate over the partial workspace changes|dispatch-non-gate-failover' \
-                  'non-gate-mutates-parent|bof|without changing the main session'"'"'s model|and switch the main session'"'"'s model too|dispatch-non-gate-failover' \
+  for t87_case in 'non-gate-layers-over-edits|gates|stop and report the step blocked rather than layering another candidate over partial edits|continue editing on the next candidate over the partial workspace changes|dispatch-non-gate-failover' \
+                  'non-gate-mutates-parent|gates|without changing the main session'"'"'s model|and switch the main session'"'"'s model too|dispatch-non-gate-failover' \
                   'missing-record-ignored|prov|a missing or unreadable failed-attempt record cannot prove zero changes, so author provenance stays unknown (GATE UNSATISFIED).|a missing or unreadable failed-attempt record may be ignored.|prov-discarded-record-rule'; do
     IFS='|' read -r t87_label t87_doc t87_from t87_to t87_want <<< "$t87_case"
     t87_path="t87_doc_$t87_doc"
@@ -5854,6 +5862,70 @@ if [ -f "$t88_report" ]; then
 else
   bad "T88 cost report" "$t88_report missing"
 fi
+
+# ---------------------------------------------------------------- T90
+# Lean build skill (#105): the four sections only gated flows use (cross-family
+# audit, dispatch rules, one-clue mode, cost telemetry) live in
+# reference/gates-and-dispatch.md, byte for byte except two link targets that
+# must resolve from reference/. Just Do It never loads them; every flow loads
+# them before every dispatch, audit, or verdict, and stops if it cannot.
+t90_ref=skills/fc-build-or-fix/reference/gates-and-dispatch.md
+t90_bof=skills/fc-build-or-fix/SKILL.md
+t90_sections='## Cross-family audit at hard gates|## Dispatch rules|## One-clue mode|## Cost telemetry'
+t90_entry='For Standard or Complex, on escalation from Just Do It before the first Standard step, and before every subagent dispatch (`Agent`, or Copilot `task`), cross-family audit, or QA verdict, load [reference/gates-and-dispatch.md](reference/gates-and-dispatch.md) unless its full text is in your context now, and reload it before judging any returned verdict if it is not; if it cannot be loaded, do not dispatch or judge. Just Do It'"'"'s verification gate does not need it.'
+t90_gates='Gates 2, 5 and 6, and every audit or QA verdict, use [reference/gates-and-dispatch.md](reference/gates-and-dispatch.md); load it first unless its full text is in your context now.'
+t90_citer='Before every dispatch (`Agent`, or Copilot `task`) or verdict here, load [gates-and-dispatch.md](../fc-build-or-fix/reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge.'
+t90_citers=(fc-research fc-brainstorm fc-review fc-second-opinion fc-ship fc-explain)
+# The four sections at c207977, after only the two link-target substitutions.
+t90_sha=f0f9862aa5a4ac062b5f1f2a15657f920aad2623fd5eb04fef21bbaff2c899d5
+t90_contract() { # root
+  local r=$1 errors="" h body sha c
+  [ -f "$r/$t90_ref" ] || { printf ' no-reference\n'; return; }
+  [ "$(head -1 "$r/$t90_ref")" = '# Gates and dispatch' ] || errors="$errors reference-title"
+  while IFS= read -r h; do
+    grep -qx -- "$h" "$r/$t90_bof" && errors="$errors still-in-skill:${h#\#\# }"
+    grep -qx -- "$h" "$r/$t90_ref" || errors="$errors missing-in-reference:${h#\#\# }"
+  done <<< "$(printf '%s\n' "$t90_sections" | tr '|' '\n')"
+  # Hash the file bytes through EOF; a command substitution would drop trailing newlines.
+  sha=$(sed -n '/^## Cross-family audit at hard gates$/,$p' "$r/$t90_ref" | shasum -a 256 | cut -d' ' -f1)
+  [ "$sha" = "$t90_sha" ] || errors="$errors moved-text-changed"
+  head -12 "$r/$t90_bof" | grep -qF -- "$t90_entry" || errors="$errors entry-pointer"
+  sed -n '/^## Hard gates$/,/^## /p' "$r/$t90_bof" | grep -qF -- "$t90_gates" || errors="$errors gate-pointer"
+  for c in "${t90_citers[@]}"; do
+    grep -qF -- "$t90_citer" "$r/skills/$c/SKILL.md" || errors="$errors citer:$c"
+  done
+  [ -f "$r/skills/fc-build-or-fix/reference/gate-provenance.md" ] && [ -f "$r/skills/fc-build-or-fix/reference/design-check.md" ] \
+    && grep -qF '](gate-provenance.md)' "$r/$t90_ref" && grep -qF '](design-check.md)' "$r/$t90_ref" \
+    && ! grep -qF '](reference/' "$r/$t90_ref" || errors="$errors reference-links"
+  printf '%s\n' "$errors"
+}
+t90_err=$(t90_contract .)
+if [ -z "$t90_err" ]; then
+  t90_mut=$(mktemp -d)
+  CLEANUP_PATHS+=("$t90_mut")
+  mkdir -p "$t90_mut/skills" && cp -R skills/. "$t90_mut/skills/"
+  t90_mutate() { # label file from to want
+    local orig out
+    orig=$(cat "$t90_mut/$2")
+    printf '%s\n' "${orig/"$3"/$4}" > "$t90_mut/$2"
+    out=$(t90_contract "$t90_mut")
+    printf '%s\n' "$orig" > "$t90_mut/$2"
+    if [ "$out" = " $5" ]; then ok "T90 mutation: $1 rejected by its own check"
+    else bad "T90 mutation: $1" "got '${out:-<empty>}', want ' $5'"; fi
+  }
+  t90_mutate entry-removed "$t90_bof" "$t90_entry" "" entry-pointer
+  t90_mutate entry-first-only "$t90_bof" "before every subagent dispatch" "before the first subagent dispatch" entry-pointer
+  t90_mutate entry-no-stop "$t90_bof" "if it cannot be loaded, do not dispatch or judge. Just" "Just" entry-pointer
+  t90_mutate gate-removed "$t90_bof" "$t90_gates" "" gate-pointer
+  t90_mutate citer-first-only skills/fc-brainstorm/SKILL.md "Before every dispatch" "Before your first dispatch" citer:fc-brainstorm
+  t90_mutate rule-reworded "$t90_ref" "Same-family review and self-critique do not satisfy a gate." "Same-family review may satisfy a gate." moved-text-changed
+  t90_mutate extra-eof-newline "$t90_ref" "is exempt." $'is exempt.\n' moved-text-changed
+  t90_mutate entry-no-reload "$t90_bof" ", and reload it before judging any returned verdict if it is not;" ";" entry-pointer
+  t90_mutate stale-link "$t90_ref" "](gate-provenance.md)" "](reference/gate-provenance.md)" "moved-text-changed reference-links"
+  t90_mutate section-back-in-skill "$t90_bof" "## Anti-patterns" $'## One-clue mode\n\n## Anti-patterns' "still-in-skill:One-clue mode"
+fi
+[ -z "$t90_err" ] && ok "T90 gated-track rules on demand: moved byte for byte, fail-closed pointers in the build skill and six citers" \
+                   || bad "T90 lean build skill contract" "missing:$t90_err"
 
 echo
 if [ "$SKIP" -gt 0 ]; then
