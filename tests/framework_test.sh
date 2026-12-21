@@ -5831,6 +5831,13 @@ if [ -f "$t88_report" ]; then
     "fc-developer${t88_tab}-${t88_tab}claude-sonnet-5.5${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}1200" \
     "$(printf '%s\n' "$t88_copilot_want" | sed -n '3p')" \
     "run${t88_tab}dispatches=2${t88_tab}dispatch_total=2000${t88_tab}main_total=n/a${t88_tab}wall_clock_s=189${t88_tab}status=conclusive")"
+  mkdir -p "$t88_fx/copilot-completedonly"
+  sed '1,3d' "$t88_fx/copilot/events.jsonl" > "$t88_fx/copilot-completedonly/events.jsonl"
+  t88_check "Copilot CLI completion alone keeps its role" "$t88_fx/copilot-completedonly/events.jsonl" "$(printf '%s\n' \
+    "$(printf '%s\n' "$t88_copilot_want" | sed -n '1p')" \
+    "fc-developer${t88_tab}-${t88_tab}claude-sonnet-5.5${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}n/a${t88_tab}1200" \
+    "$(printf '%s\n' "$t88_copilot_want" | sed -n '3p')" \
+    "run${t88_tab}dispatches=2${t88_tab}dispatch_total=2000${t88_tab}main_total=n/a${t88_tab}wall_clock_s=130${t88_tab}status=conclusive")"
   mkdir -p "$t88_fx/claude-nomain" && cp -R "$t88_fx/claude/s1" "$t88_fx/claude-nomain/s1"
   t88_check "Claude Code session without its main record is inconclusive" "$t88_fx/claude-nomain/s1" "$(printf '%s\n' \
     "$(printf '%s\n' "$t88_claude_want" | sed -n '1p;3,4p')" \

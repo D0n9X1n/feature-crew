@@ -140,7 +140,8 @@ def copilot(events_file):
         if cid not in calls or e.get("type") not in ("subagent.started", "subagent.completed", "assistant.message"):
             continue
         c = calls[cid]
-        if e["type"] == "subagent.started" and d.get("agentName"):
+        if e["type"] in ("subagent.started", "subagent.completed") and d.get("agentName") and (
+                c["role"] == "unknown" or e["type"] == "subagent.started"):
             c["role"] = d["agentName"]
         c["models"].append(d.get("model"))
         if e["type"] == "subagent.completed" and isinstance(d.get("totalTokens"), int):
