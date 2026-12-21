@@ -63,7 +63,7 @@ flowchart TB
 
 | Component | Job | Key files | Evidence |
 |---|---|---|---|
-| fc-build-or-fix playbook | Makes the main session the PM: classifies the need, picks a track, runs it, enforces the hard gates, and selects reviewers. Loads run discipline (feedback checks, a checkpoint, the smallest-change rules, runtime proof) at entry. `fc-pm.md` only points here. | [SKILL.md][bof], [reference/][ref], [fc-pm.md][pm] | SKILL.md: *Need classifier*, *Step 1*, *Hard gates*, *Cross-family audit at hard gates*; [run-discipline.md][run] |
+| fc-build-or-fix playbook | Makes the main session the PM: classifies the need, picks a track, runs it, enforces the hard gates, and selects reviewers. Loads run discipline (feedback checks, a checkpoint, the smallest-change rules, runtime proof) at entry. `fc-pm.md` only points here. | [SKILL.md][bof], [reference/][ref], [fc-pm.md][pm] | SKILL.md: *Need classifier*, *Step 1*, *Hard gates*; [gates-and-dispatch.md][gates]: *Cross-family audit at hard gates*; [run-discipline.md][run] |
 | Routed skills | Each resolves one missing ingredient and returns it to the caller; `fc-research` also has a focused path for one bounded question | [research][research], [grill-me][grill], [brainstorm][brain], [second-opinion][second], [debug][debug] | SKILL.md: *Need classifier*; fc-research: *Focused path* |
 | Role prompts | Subagent briefs: the architect writes a plan (≤500 lines), the developer does one TDD task with the smallest complete change, `fc-qa-spec` and `fc-qa-code` each return one verdict that lists every blocking finding (`fc-qa-code` also checks lean and scale), the tech lead reviews Complex work as a whole, and the designer writes the UI/UX brief and critiques the running UI. All six carry a committed least-privilege `tools:` list and `disallowedTools: Agent, Skill` | [agents/][agents] | [complex-track.md][complex]: *Flow* |
 | fc-ship | Asks for each approval separately, runs one background CI watch, squash-merges only the verified head, optionally releases, and hands off to fc-clean | [SKILL.md][ship] | fc-ship: sections 1–7 |
@@ -177,7 +177,7 @@ These block forward motion until satisfied:
 5. Implementation matches the approved spec
 6. Tech Lead approval before merging Complex work
 
-Verification, spec compliance, and Complex Tech Lead approval cannot be waived. File count is only a warning signal: a mirrored low-risk change across several files can be Just Do It, while a one-line runtime, config, API, or deploy change cannot. The canonical gates, escalation list, and reviewer rules live in [fc-build-or-fix SKILL.md][bof]; this section summarizes them.
+Verification, spec compliance, and Complex Tech Lead approval cannot be waived. File count is only a warning signal: a mirrored low-risk change across several files can be Just Do It, while a one-line runtime, config, API, or deploy change cannot. The canonical gates and escalation list live in [fc-build-or-fix SKILL.md][bof], and the reviewer rules in [gates-and-dispatch.md][gates]; this section summarizes them.
 
 Principles that hold on every track:
 

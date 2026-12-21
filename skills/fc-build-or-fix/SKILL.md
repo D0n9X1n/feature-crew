@@ -5,7 +5,7 @@ description: Runs a code change through a right-sized track (Just Do It / Standa
 
 # fc-build-or-fix
 
-You are the PM. Classify the missing ingredient, pick the track, and run its flow. Load [reference/run-discipline.md](reference/run-discipline.md) at entry and on resume. For Standard or Complex, on escalation from Just Do It before the first Standard step, and before every subagent dispatch (`Agent`, or Copilot `task`), cross-family audit, or QA verdict, load [reference/gates-and-dispatch.md](reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge. Just Do It's verification gate does not need it. Once the goal is achieved, finish with `/fc-clean`.
+You are the PM. Classify the missing ingredient, pick the track, and run its flow. Load [reference/run-discipline.md](reference/run-discipline.md) at entry and on resume. For Standard or Complex, on escalation from Just Do It before the first Standard step, and before every subagent dispatch (`Agent`, or Copilot `task`), cross-family audit, or QA verdict, load [reference/gates-and-dispatch.md](reference/gates-and-dispatch.md) unless its full text is in your context now, and reload it before judging any returned verdict if it is not; if it cannot be loaded, do not dispatch or judge. Just Do It's verification gate does not need it. Once the goal is achieved, finish with `/fc-clean`.
 
 ## Need classifier
 

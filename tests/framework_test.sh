@@ -5872,7 +5872,7 @@ fi
 t90_ref=skills/fc-build-or-fix/reference/gates-and-dispatch.md
 t90_bof=skills/fc-build-or-fix/SKILL.md
 t90_sections='## Cross-family audit at hard gates|## Dispatch rules|## One-clue mode|## Cost telemetry'
-t90_entry='For Standard or Complex, on escalation from Just Do It before the first Standard step, and before every subagent dispatch (`Agent`, or Copilot `task`), cross-family audit, or QA verdict, load [reference/gates-and-dispatch.md](reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge. Just Do It'"'"'s verification gate does not need it.'
+t90_entry='For Standard or Complex, on escalation from Just Do It before the first Standard step, and before every subagent dispatch (`Agent`, or Copilot `task`), cross-family audit, or QA verdict, load [reference/gates-and-dispatch.md](reference/gates-and-dispatch.md) unless its full text is in your context now, and reload it before judging any returned verdict if it is not; if it cannot be loaded, do not dispatch or judge. Just Do It'"'"'s verification gate does not need it.'
 t90_gates='Gates 2, 5 and 6, and every audit or QA verdict, use [reference/gates-and-dispatch.md](reference/gates-and-dispatch.md); load it first unless its full text is in your context now.'
 t90_citer='Before every dispatch (`Agent`, or Copilot `task`) or verdict here, load [gates-and-dispatch.md](../fc-build-or-fix/reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge.'
 t90_citers=(fc-research fc-brainstorm fc-review fc-second-opinion fc-ship fc-explain)
@@ -5886,8 +5886,8 @@ t90_contract() { # root
     grep -qx -- "$h" "$r/$t90_bof" && errors="$errors still-in-skill:${h#\#\# }"
     grep -qx -- "$h" "$r/$t90_ref" || errors="$errors missing-in-reference:${h#\#\# }"
   done <<< "$(printf '%s\n' "$t90_sections" | tr '|' '\n')"
-  body=$(sed -n '/^## Cross-family audit at hard gates$/,$p' "$r/$t90_ref")
-  sha=$(printf '%s\n' "$body" | shasum -a 256 | cut -d' ' -f1)
+  # Hash the file bytes through EOF; a command substitution would drop trailing newlines.
+  sha=$(sed -n '/^## Cross-family audit at hard gates$/,$p' "$r/$t90_ref" | shasum -a 256 | cut -d' ' -f1)
   [ "$sha" = "$t90_sha" ] || errors="$errors moved-text-changed"
   head -12 "$r/$t90_bof" | grep -qF -- "$t90_entry" || errors="$errors entry-pointer"
   sed -n '/^## Hard gates$/,/^## /p' "$r/$t90_bof" | grep -qF -- "$t90_gates" || errors="$errors gate-pointer"
@@ -5919,6 +5919,8 @@ if [ -z "$t90_err" ]; then
   t90_mutate gate-removed "$t90_bof" "$t90_gates" "" gate-pointer
   t90_mutate citer-first-only skills/fc-brainstorm/SKILL.md "Before every dispatch" "Before your first dispatch" citer:fc-brainstorm
   t90_mutate rule-reworded "$t90_ref" "Same-family review and self-critique do not satisfy a gate." "Same-family review may satisfy a gate." moved-text-changed
+  t90_mutate extra-eof-newline "$t90_ref" "is exempt." $'is exempt.\n' moved-text-changed
+  t90_mutate entry-no-reload "$t90_bof" ", and reload it before judging any returned verdict if it is not;" ";" entry-pointer
   t90_mutate stale-link "$t90_ref" "](gate-provenance.md)" "](reference/gate-provenance.md)" "moved-text-changed reference-links"
   t90_mutate section-back-in-skill "$t90_bof" "## Anti-patterns" $'## One-clue mode\n\n## Anti-patterns' "still-in-skill:One-clue mode"
 fi
