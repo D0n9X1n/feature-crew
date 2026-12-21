@@ -1,5 +1,5 @@
 ---
-description: A Complex change with a planted defect on its path reaches the developer and QA roles, and the pipeline still finds and fixes the defect.
+description: A change whose path runs through a planted capacity defect routes to the build flow, which finds, tests, fixes, and reports the defect.
 tags: [quality-guard, cost]
 max_turns: 200
 timeout_seconds: 3600

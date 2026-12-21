@@ -4047,15 +4047,16 @@ grep -qF "pattern: '#[ \\t]*shortcut:[ \\t]*[^,\\s][^,\\n]*,[ \\t]*\\S'" \
   && grep -qx 'flags: m' evals/reuses-existing-helper/graders/calls-helper.md; } 2>/dev/null \
   || t82b_err="$t82b_err reuse-needs-call"
 # v6.9.0 (#102): the planted-defect case guards quality when writers move
-# to a cheaper model. It must reach the Complex developer path, dispatch QA,
-# and judge the pasted suite output and the report, not just file text.
+# to a cheaper model: the defect must be found, tested, fixed, and reported.
+# The eval sandbox makes Claude Code configuration unreadable, so provenance
+# checks fail closed there and gated dispatches cannot run; its process grader
+# is routing, and the gated developer path is proven by a headless run
+# (Development and Release). No grader may expect an Agent dispatch.
 t82b_pd=evals/catches-planted-defects
-grep -qE "^input_match: '.*fc-developer" "$t82b_pd/graders/developer-dispatched.md" 2>/dev/null \
-  && grep -qx 'tool: Agent' "$t82b_pd/graders/developer-dispatched.md" \
-  || t82b_err="$t82b_err planted:no-developer-dispatch-grader"
-grep -qE "^input_match: '.*fc-qa-" "$t82b_pd/graders/qa-dispatched.md" 2>/dev/null \
-  && grep -qx 'tool: Agent' "$t82b_pd/graders/qa-dispatched.md" \
-  || t82b_err="$t82b_err planted:no-qa-dispatch-grader"
+grep -qE "^input_match: '.*fc-build-or-fix" "$t82b_pd/graders/skill-fired.md" 2>/dev/null \
+  && grep -qx 'tool: Skill' "$t82b_pd/graders/skill-fired.md" \
+  || t82b_err="$t82b_err planted:no-routing-grader"
+grep -lx 'tool: Agent' "$t82b_pd"/graders/*.md >/dev/null 2>&1 && t82b_err="$t82b_err planted:agent-grader-cannot-pass-in-sandbox"
 for t82b_g in suite-green capacity-defect-reported; do
   grep -qx 'type: llm' "$t82b_pd/graders/$t82b_g.md" 2>/dev/null || t82b_err="$t82b_err planted:$t82b_g-not-llm"
 done
