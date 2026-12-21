@@ -80,7 +80,7 @@ feature-crew/
 ├── agents/fc-*.md             # six unpinned role prompts
 ├── hooks/                     # SessionStart 路由钩子及其内容
 ├── .github/workflows/         # test, release, and wiki pipelines
-├── scripts/                   # wiki publisher, checker, and their test
+├── scripts/                   # wiki publisher, checker, cost report, and tests
 ├── wiki/                      # this wiki: English pages and -zh-CN twins
 ├── evals/                     # claude plugin eval 行为用例（手动运行）
 ├── tests/framework_test.sh

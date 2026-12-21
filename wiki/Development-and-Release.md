@@ -80,7 +80,7 @@ feature-crew/
 ├── agents/fc-*.md             # six unpinned role prompts
 ├── hooks/                     # SessionStart routing hook and its payload
 ├── .github/workflows/         # test, release, and wiki pipelines
-├── scripts/                   # wiki publisher, checker, and their test
+├── scripts/                   # wiki publisher, checker, cost report, and tests
 ├── wiki/                      # this wiki: English pages and -zh-CN twins
 ├── evals/                     # claude plugin eval behavior cases (run by hand)
 ├── tests/framework_test.sh

@@ -1302,7 +1302,7 @@ done
 complex_example=$(sed -n '/^## Worked example/,/^## /p' skills/fc-build-or-fix/reference/complex-track.md)
 echo "$complex_example" | grep -qE '^> .*fc-architect.*requested as the session family.s first candidate' \
   || t55_err="$t55_err example-architect-changes-session-family"
-echo "$complex_example" | grep -qE '^> .*Developers requested as the session family.s first candidate' \
+echo "$complex_example" | grep -qE '^> .*Developers requested at the authoring rule.s lower tier' \
   || t55_err="$t55_err example-developers-change-session-family"
 # Delegation can hide contributors from the dispatched agent's own record.
 # Keep these literal contract sentences scoped to their operative sections.
@@ -5699,6 +5699,186 @@ T87_FX
   fi
 else
   bad "T87 executable fixtures" "could not extract jq query from $t87_doc_prov"
+fi
+
+# ---------------------------------------------------------------- T89
+# Writer tiering and fix-cycle resume (#103): Complex developers and research
+# Phase-1 search workers take the first known-family candidate ranked below the
+# authoring default; escalation returns a task to the default; every other
+# author keeps the default and every review keeps the cross-family selector.
+# A fix cycle resumes the same developer unless escalation applies, and each
+# revision's reviewer is selected fresh against the full author family set.
+t89_doc_bof=skills/fc-build-or-fix/SKILL.md
+t89_doc_research=skills/fc-research/SKILL.md
+t89_doc_complex=skills/fc-build-or-fix/reference/complex-track.md
+t89_docs=(bof research complex)
+t89_rules=(
+  'tier-scope|bof|^## Cross-family audit|^## Dispatch|Within that precedence, Complex `feature-crew:fc-developer` dispatches and `/fc-research` Phase-1 search workers take the **lower tier**: the first candidate ranked below the authoring default whose family a record this session already shows, else the default.'
+  'tier-escalate|bof|^## Cross-family audit|^## Dispatch|A task that returns BLOCKED or DONE_WITH_CONCERNS, or fails QA a second time, goes back to the default.'
+  'tier-others-default|bof|^## Cross-family audit|^## Dispatch|Every other authoring dispatch keeps the default, and every review keeps the cross-family selector.'
+  'resume-escalation-wins|bof|^## Dispatch rules$|^## |Escalation to the default wins over resume;'
+  'resume-developer|bof|^## Dispatch rules$|^## |otherwise resume the same developer with the finding and the no-delegation suffix'
+  'resume-fallback|bof|^## Dispatch rules$|^## |where resume is unsupported or fails, dispatch fresh only as the failover rules above allow.'
+  'reviewer-fresh|bof|^## Dispatch rules$|^## |Select each revision'"'"'s reviewer fresh against the full author family set; resume a prior reviewer only while it stays eligible, with the current audit envelope and suffix.'
+  'research-tier|research|^## Phase 1|^## Phase 2|Phase-1 search workers alone take the lower tier of the authoring rule in `/fc-build-or-fix`, each with an explicit `model` override;'
+  'research-defaults|research|^## Phase 1|^## Phase 2|the focused-path and Phase 2 authors keep its default, and both validators keep the canonical selector.'
+  'complex-dev-tier|complex|^## Flow$|^## |with an explicit `model` override at the lower tier of the authoring rule in `/fc-build-or-fix`'
+  'complex-example-tier|complex|^## Worked example$|^## |Developers requested at the authoring rule'"'"'s lower tier'
+  'complex-example-resume|complex|^## Worked example$|^## |Fixed in one dev cycle by resuming the same developer.'
+)
+t89_absent=(
+  'old-example-developers|complex|^## Worked example$|^## |Developers requested as the session family'"'"'s first candidate'
+)
+t89_contract() { # root holding t89_doc_* paths
+  local entry label doc from to text path section errors=""
+  for entry in "${t89_rules[@]}"; do
+    IFS='|' read -r label doc from to text <<< "$entry"
+    path="t89_doc_$doc"
+    section=$(sed -n "/$from/,/$to/{/$to/!p;}" "$1/${!path}" 2>/dev/null)
+    [[ "$section" == *"$text"* ]] || errors="$errors $label"
+  done
+  for entry in "${t89_absent[@]}"; do
+    IFS='|' read -r label doc from to text <<< "$entry"
+    path="t89_doc_$doc"
+    section=$(sed -n "/$from/,/$to/{/$to/!p;}" "$1/${!path}" 2>/dev/null)
+    [[ "$section" != *"$text"* ]] || errors="$errors absent:$label"
+  done
+  printf '%s\n' "$errors"
+}
+t89_err=$(t89_contract .)
+if [ -z "$t89_err" ]; then
+  t89_mut=$(mktemp -d)
+  CLEANUP_PATHS+=("$t89_mut")
+  for t89_doc in "${t89_docs[@]}"; do
+    t89_path="t89_doc_$t89_doc"
+    mkdir -p "$t89_mut/$(dirname "${!t89_path}")" && cp "${!t89_path}" "$t89_mut/${!t89_path}"
+  done
+  for t89_entry in "${t89_rules[@]}"; do
+    IFS='|' read -r t89_label t89_doc t89_from t89_to t89_text <<< "$t89_entry"
+    t89_path="t89_doc_$t89_doc"
+    t89_orig=$(cat "${!t89_path}")
+    printf '%s\n' "${t89_orig/"$t89_text"/}" > "$t89_mut/${!t89_path}"
+    t89_mut_out=$(t89_contract "$t89_mut")
+    cp "${!t89_path}" "$t89_mut/${!t89_path}"
+    if [ "$t89_mut_out" = " $t89_label" ]; then
+      ok "T89 removal mutation: $t89_label rejected by its own check"
+    else
+      bad "T89 removal mutation: $t89_label" "got '${t89_mut_out:-<empty>}', want ' $t89_label'"
+    fi
+  done
+  # Rewrite mutations flip the meaning while keeping most words in place.
+  for t89_case in 'tier-last-below|bof|the first candidate ranked below the authoring default|the last candidate ranked below the authoring default|tier-scope' \
+                  'resume-beats-escalation|bof|Escalation to the default wins over resume;|Resume wins over escalation to the default;|resume-escalation-wins' \
+                  'reviewer-always-resumed|bof|resume a prior reviewer only while it stays eligible|always resume the prior reviewer|reviewer-fresh' \
+                  'focused-author-tiers|research|the focused-path and Phase 2 authors keep its default|the focused-path and Phase 2 authors take it too|research-defaults'; do
+    IFS='|' read -r t89_label t89_doc t89_from t89_to t89_want <<< "$t89_case"
+    t89_path="t89_doc_$t89_doc"
+    t89_orig=$(cat "${!t89_path}")
+    printf '%s\n' "${t89_orig/"$t89_from"/$t89_to}" > "$t89_mut/${!t89_path}"
+    t89_mut_out=$(t89_contract "$t89_mut")
+    cp "${!t89_path}" "$t89_mut/${!t89_path}"
+    if [ "$t89_mut_out" = " $t89_want" ]; then
+      ok "T89 rewrite mutation: $t89_label rejected by its own check"
+    else
+      bad "T89 rewrite mutation: $t89_label" "got '${t89_mut_out:-<empty>}', want ' $t89_want'"
+    fi
+  done
+fi
+[ -z "$t89_err" ] && ok "T89 writer tier, escalation, fix-cycle resume, and fresh reviewer selection pinned" \
+                   || bad "T89 writer tier and resume contract" "missing:$t89_err"
+
+# Executable model of the rule: selection outcomes for each documented case.
+# FC_T89_MUTATE swaps in a wrong selector, which the cases must reject.
+t89_fx=$(mktemp -d)
+CLEANUP_PATHS+=("$t89_fx")
+cat <<'T89_FX' > "$t89_fx/runner.py"
+import os, re, sys
+MUTATE = os.environ.get("FC_T89_MUTATE", "")
+TIERED = {"developer", "search"}
+
+def family_of(model_id):
+    s = re.sub(r'^[^/\s]+/', '', model_id)
+    s = re.sub(r'[\[@].*$', '', s)
+    words = []
+    for tok in re.split(r'[-_.\s]+', s):
+        if not tok:
+            continue
+        if tok[0].isdigit():
+            break
+        words.append(tok.lower())
+    return "-".join(words) or None
+
+def author_pick(role, ranked, default, recorded, explicit=None, refused=(), escalated=False):
+    """recorded: candidate -> model id a record this session showed, or absent if provisional."""
+    if explicit:
+        return explicit
+    if role not in TIERED or escalated:
+        return default
+    below = ranked[ranked.index(default) + 1:]
+    if MUTATE == "last-below":
+        below = list(reversed(below))
+    for cand in below:
+        if cand in refused or cand not in recorded:
+            continue
+        return cand
+    return default
+
+def reviewer_pick(ranked, recorded, author_fams):
+    for cand in ranked:
+        if cand in recorded and family_of(recorded[cand]) not in author_fams:
+            return cand
+    return "GATE_UNSATISFIED"
+
+def may_resume_reviewer(prior, recorded, author_fams):
+    if MUTATE == "always-resume":
+        return True
+    return family_of(recorded[prior]) not in author_fams
+
+def fix_cycle(qa_failures, escalated):
+    """Next author action after a QA failure."""
+    if MUTATE == "resume-wins":
+        return "resume"
+    return "default" if escalated or qa_failures >= 2 else "resume"
+
+ranked = ["a", "b", "c"]
+rec = {"a": "claude-opus-5-5", "b": "gpt-6.3-astra[1m]", "c": "gemini-4-neon[1m]"}
+cases = {
+    "first-known-below": author_pick("developer", ranked, "a", rec) == "b",
+    "provisional-only-keeps-default": author_pick("developer", ranked, "a", {"a": rec["a"]}) == "a",
+    "skips-provisional-to-next-known": author_pick("developer", ranked, "a", {"a": rec["a"], "c": rec["c"]}) == "c",
+    "explicit-choice-wins": author_pick("developer", ranked, "a", rec, explicit="c") == "c",
+    "refused-lower-skipped": author_pick("developer", ranked, "a", rec, refused={"b"}) == "c",
+    "all-lower-refused-default": author_pick("developer", ranked, "a", rec, refused={"b", "c"}) == "a",
+    "default-last-keeps-default": author_pick("developer", ["b", "c", "a"], "a", rec) == "a",
+    "escalated-default": author_pick("developer", ranked, "a", rec, escalated=True) == "a",
+    "search-worker-tiers": author_pick("search", ranked, "a", rec) == "b",
+    "architect-default": author_pick("architect", ranked, "a", rec) == "a",
+    "focused-author-default": author_pick("focused-author", ranked, "a", rec) == "a",
+    "synthesis-default": author_pick("synthesis", ranked, "a", rec) == "a",
+    "tiered-dev-gets-strong-reviewer": reviewer_pick(ranked, rec, {family_of(rec["b"])}) == "a",
+    "escalated-reviewer-reselected": reviewer_pick(ranked, rec, {family_of(rec["b"]), family_of(rec["a"])}) == "c",
+    "escalated-no-third-family": reviewer_pick(["a", "b"], rec, {family_of(rec["b"]), family_of(rec["a"])}) == "GATE_UNSATISFIED",
+    "reviewer-resume-while-eligible": may_resume_reviewer("a", rec, {family_of(rec["b"])}) is True,
+    "reviewer-no-resume-after-escalation": may_resume_reviewer("a", rec, {family_of(rec["b"]), family_of(rec["a"])}) is False,
+    "research-validator-cross-family": reviewer_pick(ranked, rec, {family_of(rec["a"])}) == "b",
+    "first-fix-resumes": fix_cycle(1, False) == "resume",
+    "second-qa-failure-escalates": fix_cycle(2, False) == "default",
+    "blocked-escalates-over-resume": fix_cycle(1, True) == "default",
+}
+bad = [k for k, v in cases.items() if not v]
+if bad:
+    print(" ".join(bad)); sys.exit(1)
+print("OK")
+T89_FX
+if t89_out=$(python3 "$t89_fx/runner.py" 2>&1) && [ "$t89_out" = OK ]; then
+  ok "T89 executable fixtures: tier pick, provisional, explicit, refusal, escalation, reviewer reselection, resume eligibility"
+  for t89_m in last-below always-resume resume-wins; do
+    if FC_T89_MUTATE=$t89_m python3 "$t89_fx/runner.py" >/dev/null 2>&1; then
+      bad "T89 fixture mutation: $t89_m" "a wrong selector passed every case"
+    else ok "T89 fixture mutation: $t89_m rejected"; fi
+  done
+else
+  bad "T89 executable fixtures" "$t89_out"
 fi
 
 # ---------------------------------------------------------------- T88
