@@ -5711,8 +5711,10 @@ fi
 
 # ---------------------------------------------------------------- T89
 # Writer tiering and fix-cycle resume (#103): Complex developers and research
-# Phase-1 search workers take the first known-family candidate ranked below the
-# authoring default; escalation returns a task to the default; every other
+# Phase-1 search workers take the first candidate ranked below the authoring
+# default, whose record fixes its family before QA (a headless v6.9.0 run showed
+# that requiring an already-recorded family never tiers: nothing else
+# dispatches to the lower candidates); escalation returns a task to the default; every other
 # author keeps the default and every review keeps the cross-family selector.
 # A fix cycle resumes the same developer unless escalation applies, and each
 # revision's reviewer is selected fresh against the full author family set.
@@ -5721,7 +5723,7 @@ t89_doc_research=skills/fc-research/SKILL.md
 t89_doc_complex=skills/fc-build-or-fix/reference/complex-track.md
 t89_docs=(bof research complex)
 t89_rules=(
-  'tier-scope|bof|^## Cross-family audit|^## Dispatch|Within that precedence, Complex `feature-crew:fc-developer` dispatches and `/fc-research` Phase-1 search workers take the **lower tier**: the first candidate ranked below the authoring default whose family a record this session already shows, else the default.'
+  'tier-scope|bof|^## Cross-family audit|^## Dispatch|Within that precedence, Complex `feature-crew:fc-developer` dispatches and `/fc-research` Phase-1 search workers take the **lower tier**: the first candidate ranked below the authoring default, else the default; its record fixes its family before QA selects a reviewer.'
   'tier-escalate|bof|^## Cross-family audit|^## Dispatch|A task that returns BLOCKED or DONE_WITH_CONCERNS, or fails QA a second time, goes back to the default.'
   'tier-others-default|bof|^## Cross-family audit|^## Dispatch|Every other authoring dispatch keeps the default, and every review keeps the cross-family selector.'
   'resume-escalation-wins|bof|^## Dispatch rules$|^## |Escalation to the default wins over resume;'
@@ -5826,7 +5828,9 @@ def author_pick(role, ranked, default, recorded, explicit=None, refused=(), esca
     if MUTATE == "last-below":
         below = list(reversed(below))
     for cand in below:
-        if cand in refused or cand not in recorded:
+        if cand in refused:
+            continue
+        if MUTATE == "known-only" and cand not in recorded:
             continue
         return cand
     return default
@@ -5879,8 +5883,8 @@ rec = {"a": "claude-opus-5-5", "b": "gpt-6.3-astra[1m]", "c": "gemini-4-neon[1m]
 fa, fb = family_of(rec["a"]), family_of(rec["b"])
 cases = {
     "first-known-below": author_pick("developer", ranked, "a", rec) == "b",
-    "provisional-only-keeps-default": author_pick("developer", ranked, "a", {"a": rec["a"]}) == "a",
-    "skips-provisional-to-next-known": author_pick("developer", ranked, "a", {"a": rec["a"], "c": rec["c"]}) == "c",
+    "provisional-below-is-tiered": author_pick("developer", ranked, "a", {"a": rec["a"]}) == "b",
+    "reviewer-ranked-above-default-not-tiered": author_pick("developer", ["b", "a", "c"], "a", {"a": rec["a"], "b": rec["b"]}) == "c",
     "explicit-choice-wins": author_pick("developer", ranked, "a", rec, explicit="c") == "c",
     "refused-lower-skipped": author_pick("developer", ranked, "a", rec, refused={"b"}) == "c",
     "all-lower-refused-default": author_pick("developer", ranked, "a", rec, refused={"b", "c"}) == "a",
@@ -5913,7 +5917,7 @@ print("OK")
 T89_FX
 if t89_out=$(python3 "$t89_fx/runner.py" 2>&1) && [ "$t89_out" = OK ]; then
   ok "T89 executable fixtures: tier pick, provisional, explicit, refusal, escalation, reviewer reselection, family collision, resume and failed-resume paths"
-  for t89_m in last-below always-resume resume-wins equality-only skip-provisional layer-over-edits; do
+  for t89_m in last-below always-resume resume-wins equality-only skip-provisional layer-over-edits known-only; do
     if FC_T89_MUTATE=$t89_m python3 "$t89_fx/runner.py" >/dev/null 2>&1; then
       bad "T89 fixture mutation: $t89_m" "a wrong selector passed every case"
     else ok "T89 fixture mutation: $t89_m rejected"; fi
