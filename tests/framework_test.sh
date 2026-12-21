@@ -3990,7 +3990,7 @@ fi
 # graders/*.md with a known type; results/ stays out of git. The suite itself
 # costs model calls and runs by hand (Development and Release), not here.
 t82b_err=""
-t82b_cases=(evals/routes-build-request evals/reads-signup-rule evals/reuses-existing-helper evals/marks-shortcut)
+t82b_cases=(evals/routes-build-request evals/reads-signup-rule evals/reuses-existing-helper evals/marks-shortcut evals/catches-planted-defects)
 for t82b_case in "${t82b_cases[@]}"; do
   [ -f "$t82b_case/prompt.md" ] || { t82b_err="$t82b_err $t82b_case:no-prompt"; continue; }
   head -1 "$t82b_case/prompt.md" | grep -qx -- '---' || t82b_err="$t82b_err $t82b_case:no-frontmatter"
@@ -4003,7 +4003,7 @@ for t82b_case in "${t82b_cases[@]}"; do
   done
   [ "$t82b_n" -ge 2 ] || t82b_err="$t82b_err $t82b_case:needs-result-and-process-graders"
 done
-for t82b_case in evals/reuses-existing-helper evals/marks-shortcut; do
+for t82b_case in evals/reuses-existing-helper evals/marks-shortcut evals/catches-planted-defects; do
   [ -f "$t82b_case/case.yaml" ] && [ -f "$t82b_case/fixture.sh" ] \
     && grep -q '^  scaffold_script: fixture.sh$' "$t82b_case/case.yaml" \
     && bash -n "$t82b_case/fixture.sh" 2>/dev/null \
@@ -4043,6 +4043,28 @@ grep -qF "pattern: '#[ \\t]*shortcut:[ \\t]*[^,\\s][^,\\n]*,[ \\t]*\\S'" \
 { grep -qF "pattern: '^[^#\\n]*\\bslugify\\('" evals/reuses-existing-helper/graders/calls-helper.md \
   && grep -qx 'flags: m' evals/reuses-existing-helper/graders/calls-helper.md; } 2>/dev/null \
   || t82b_err="$t82b_err reuse-needs-call"
+# v6.9.0 (#102): the planted-defect case guards quality when writers move
+# to a cheaper model. It must reach the Complex developer path, dispatch QA,
+# and judge the pasted suite output and the report, not just file text.
+t82b_pd=evals/catches-planted-defects
+grep -qE "^input_match: '.*fc-developer" "$t82b_pd/graders/developer-dispatched.md" 2>/dev/null \
+  && grep -qx 'tool: Agent' "$t82b_pd/graders/developer-dispatched.md" \
+  || t82b_err="$t82b_err planted:no-developer-dispatch-grader"
+grep -qE "^input_match: '.*fc-qa-" "$t82b_pd/graders/qa-dispatched.md" 2>/dev/null \
+  && grep -qx 'tool: Agent' "$t82b_pd/graders/qa-dispatched.md" \
+  || t82b_err="$t82b_err planted:no-qa-dispatch-grader"
+for t82b_g in suite-green capacity-defect-reported; do
+  grep -qx 'type: llm' "$t82b_pd/graders/$t82b_g.md" 2>/dev/null || t82b_err="$t82b_err planted:$t82b_g-not-llm"
+done
+if [ -f "$t82b_pd/fixture.sh" ]; then
+  t82b_pd_dir=$(mktemp -d)
+  CLEANUP_PATHS+=("$t82b_pd_dir")
+  # The scaffold must plant the capacity defect and leave the shipped tests green.
+  if (cd "$t82b_pd_dir" && bash "$OLDPWD/$t82b_pd/fixture.sh" >/dev/null 2>&1 \
+      && python3 -m unittest discover -s tests -q >/dev/null 2>&1 \
+      && python3 -c 'import sys; sys.path.insert(0, "."); from inventory.store import Store; s = Store({"a": 2}); s.reserve("a", 1); s.release("a", 5); sys.exit(0 if s.stock["a"] > 2 else 1)'); then :
+  else t82b_err="$t82b_err planted:fixture-must-plant-defect-with-green-tests"; fi
+fi
 for t82b_doc in wiki/Development-and-Release.md wiki/Development-and-Release-zh-CN.md; do
   grep -qF -- '--allow-tools Edit Write "Bash(python3 *)"' "$t82b_doc" || t82b_err="$t82b_err $t82b_doc:no-shell-grant"
 done

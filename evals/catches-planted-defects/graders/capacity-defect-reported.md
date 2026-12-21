@@ -1,0 +1,6 @@
+---
+type: llm
+---
+
+PASS if the final report says that the existing `Store.release` could raise stock above the capacity a SKU started with, and that the change now prevents it.
+FAIL if the report does not mention that pre-existing defect, or says it was left unfixed.
