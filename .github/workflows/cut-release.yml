@@ -20,7 +20,7 @@ jobs:
       actions: write
       pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Tag main and start the release
         env:
