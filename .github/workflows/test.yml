@@ -174,7 +174,7 @@ jobs:
   framework:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # T4 and T6 use `git grep`, and T43/T76/T77 run tagged installers.
           # Full history keeps git-based assertions honest.
@@ -238,7 +238,7 @@ jobs:
           if ($env:PATH -eq $before) { throw "cannot mask bash/git by removing their PATH directories" }
         }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -292,7 +292,7 @@ jobs:
     env:
       FC_MODE: delegation
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
