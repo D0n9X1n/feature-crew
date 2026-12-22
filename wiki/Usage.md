@@ -64,7 +64,7 @@ The main session is the largest cost, because every turn rereads its whole conte
 | Complex developer tasks that the approved plan spells out and that carry low risk | may use a cheaper one from the same vendor; trouble sends the work back to your model |
 | Every hard-gate review | another family, the same reviewer as before |
 
-A small fix still dispatches nothing. The cheaper developer has not been measured live yet; [issue 103](https://github.com/D0n9X1n/feature-crew/issues/103) tracks that. `/fc-review` and `/fc-second-opinion` use your session's effort; raise it (`/effort` in Claude Code) before a review that deserves more.
+A small fix still dispatches nothing. The cheaper developer has not been measured live yet; an earlier design cost 2.1 times as much in its one test run ([issue 103](https://github.com/D0n9X1n/feature-crew/issues/103)). Check your own runs with [cost-report.sh](https://github.com/D0n9X1n/feature-crew/blob/main/scripts/cost-report.sh). `/fc-review` and `/fc-second-opinion` use your session's effort; raise it (`/effort` in Claude Code) before a review that deserves more.
 
 ## Describe the need
 

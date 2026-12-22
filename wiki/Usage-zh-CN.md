@@ -64,7 +64,7 @@ claude plugin install feature-crew@feature-crew --scope project
 | 已批准的计划写得足够具体、且风险低的 Complex 开发任务 | 可以使用同一供应商的更便宜的模型；出现问题就交回你的模型 |
 | 每次硬性关卡审查 | 另一个家族，审查者与以前相同 |
 
-小修复仍然不派发任何代理。更便宜的开发者尚未经过实际测量，由 [issue 103](https://github.com/D0n9X1n/feature-crew/issues/103) 跟踪。`/fc-review` 和 `/fc-second-opinion` 使用会话的推理强度；如果某次审查值得更多投入，先把它调高（Claude Code 中用 `/effort`）。
+小修复仍然不派发任何代理。更便宜的开发者尚未经过实际测量；早期设计在唯一一次测试中的成本是原来的 2.1 倍（[issue 103](https://github.com/D0n9X1n/feature-crew/issues/103)）。可以用 [cost-report.sh](https://github.com/D0n9X1n/feature-crew/blob/main/scripts/cost-report.sh) 检查你自己的运行。`/fc-review` 和 `/fc-second-opinion` 使用会话的推理强度；如果某次审查值得更多投入，先把它调高（Claude Code 中用 `/effort`）。
 
 ## 描述需求
 
