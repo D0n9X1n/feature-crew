@@ -1,7 +1,6 @@
 ---
 name: fc-second-opinion
 description: Adversarially stress-tests a claim, decision, or conclusion by trying to refute it from several angles and returning a verdict. Use when the user is about to commit to something and wants it attacked first — "am I right that", "talk me out of", "is this the right call". Do NOT use for reviewing a concrete artifact like a diff or spec (use /fc-review), and do NOT use it to satisfy a Feature-Crew hard gate — gate audits run inside /fc-build-or-fix.
-effort: max
 disallowed-tools: Write Edit NotebookEdit
 ---
 

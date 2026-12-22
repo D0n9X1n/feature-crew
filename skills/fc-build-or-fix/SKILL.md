@@ -77,15 +77,4 @@ Blocking; no forward motion until satisfied. Gates 2, 5 and 6, and every audit o
 5. **Implementation matches the approved spec.** Unmet requirements or absent required tests block regardless of severity.
 6. **Tech Lead approval** before merging Complex work.
 
-Verification, spec compliance, and Complex Tech Lead approval cannot be waived. Autonomy (*Think first*) waives only gates 1–3. Under autonomy the preview is not waived; this vote stands in for the user's approval, not for the cross-family audit, so the author's own family may vote while every other record check still applies: name the one option to build, then dispatch a blind `feature-crew:fc-designer` critique of that preview revision to every candidate the harness can request, the author's own model included, all in parallel. Group the vote by recorded model, not alias. The required voters are the author's model, every candidate whose id is known, and every model any round has recorded; pass only when the final round holds a verified approval from each, in every record it produced, and at least two families voted. Exclude a request only when its provider says it serves no such model, and report it; a timeout, rate limit, or substitution is not that evidence. A required voter missing from the final round, a missing or mixed record, any other failed request, or a safety refusal stops the UI step with `GATE UNSATISFIED`; no failover inside the vote. A vote approves when it has no CRITICAL and no unmet brief item; IMPORTANT findings go to the revision as advice. A rejection gets one revision carrying all findings and a fresh blind vote by the same candidates; a second rejection stops the UI step with `GATE UNSATISFIED`. Every stop keeps the preview and its findings for the user. Other findings are advisory unless they confirm correctness, security, or data-loss defects.
-
-## Anti-patterns
-
-- Complex ceremony for an obvious low-risk change.
-- A spec doc for Just Do It.
-- File count treated as a hard track rule.
-- Production edits before exploration confirms eligibility.
-- Parallel developers on overlapping files.
-- Same-family audit or fallback.
-- Pushing past a size cap.
-- Treating advisory findings as automatic blockers.
+Verification, spec compliance, and Complex Tech Lead approval cannot be waived. Autonomy (*Think first*) waives only gates 1–3. Under autonomy a user-visible interface still needs approval of its preview: load [reference/preview-vote.md](reference/preview-vote.md) and run its vote; if it cannot be loaded, stop the UI step with `GATE UNSATISFIED`. Other findings are advisory unless they confirm correctness, security, or data-loss defects.

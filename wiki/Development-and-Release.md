@@ -18,6 +18,7 @@ flowchart TB
     mainb[("main branch")]
     wikiwf["publish-wiki.yml<br/>mirrors wiki/ after every push to main"]
     wikirepo[("GitHub wiki<br/>feature-crew.wiki, master")]
+    cut["cut-release.yml<br/>run from the Actions tab"]
     tag["Version tag<br/>vMAJOR.MINOR.PATCH, pushed last"]
     rel["release.yml<br/>reruns test.yml, refuses tags not on main"]
     ghrel[("GitHub release<br/>notes built from commits")]
@@ -28,14 +29,16 @@ flowchart TB
     merge -->|lands on| mainb
     mainb -->|push triggers| wikiwf
     wikiwf -->|pushes changed pages| wikirepo
-    mainb -->|maintainer tags| tag
-    tag -->|triggers| rel
+    mainb -->|maintainer runs| cut
+    cut -->|tags, then starts release.yml on| tag
+    mainb -->|or maintainer tags by hand| tag
+    tag -->|starts| rel
     rel -->|publishes| ghrel
 ```
 
 **Legend:** a rectangle is a step or workflow, the hexagon is a gate, and a cylinder is state GitHub holds. Arrows show what triggers what; each label says what happens along it.
 
-**Takeaway:** everything after `main` is automatic except the tag. Every push to `main` republishes the wiki; a release happens only when a maintainer pushes a version tag, last, because pushing it publishes.
+**Takeaway:** everything after `main` is automatic except the tag. Every push to `main` republishes the wiki; a release happens only when a maintainer runs `cut release` or pushes a version tag, last, because that publishes.
 
 **Walkthrough**
 
@@ -44,7 +47,7 @@ flowchart TB
 3. **Ruleset.** The repository ruleset "Require test workflow on main" requires all three checks before a merge.
 4. **Merge.** `/fc-ship` squash-merges with `--match-head-commit` and no admin bypass, then confirms the PR shows MERGED and that the merged tree equals the head tree.
 5. **Wiki.** `publish-wiki.yml` runs after each push to `main`. It checks out `main` as it is at run time, so re-running an older run cannot publish stale pages. It clones the wiki repository with the job's short-lived token, rebuilds the top-level pages from `wiki/` with `scripts/publish-wiki.sh`, and pushes to the wiki's `master` only when a page changed. Runs are serialized, and only this job may write.
-6. **Release.** A maintainer tags `main` as `vMAJOR.MINOR.PATCH` and pushes the tag last (`git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`). Bump the version in `.claude-plugin/plugin.json` in the release PR first. `release.yml` reruns `test.yml`, refuses a tag that is not on `main` or does not equal `v` plus that version, and publishes a release body built from the commits since the previous tag. That body is the only changelog.
+6. **Release.** Bump the version in `.claude-plugin/plugin.json` in the release PR first. After the merge, run the `cut release` workflow on `main` from the Actions tab. It refuses unless `main` is still at that commit, the commit is a merged pull request, `test.yml` passed on it, and the version is unreleased; then it tags the commit and starts `release.yml`. Pushing the tag by hand still works (`git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`). `release.yml` reruns `test.yml`, refuses a ref that is not a tag, is not on `main`, or does not equal `v` plus that version, checks that the tag did not move during the run, and publishes a release body built from the commits since the previous tag. That body is the only changelog.
 
 | Component | Job | Key files | Evidence |
 |---|---|---|---|
@@ -52,8 +55,20 @@ flowchart TB
 | Ruleset | Blocks a merge until the three checks pass | repository settings | GitHub API: ruleset "Require test workflow on main" |
 | fc-ship | Merges only the verified head, then cleans up | [fc-ship SKILL.md][ship] | section 5, *Merge* |
 | publish-wiki.yml | Mirrors `wiki/` to the GitHub wiki after every push to `main` | [publish-wiki.yml][pubwf], [publish-wiki.sh][pubsh], [test-wiki-publish.sh][pubtest], [check-wiki.py][checkwiki] | job `publish`: serialized, `contents: write` on this job only |
-| release.yml | Reruns the tests, then publishes the release body | [release.yml][rel] | trigger: tags `v*`; jobs `test` and `release` |
+| release.yml | Reruns the tests, then publishes the release body | [release.yml][rel] | triggers: tags `v*` and `workflow_dispatch`; jobs `test` and `release` |
+| cut-release.yml | Tags a merged, green `main` head and starts the release | [cut-release.yml][cutwf], [cut-release.sh][cutsh] | trigger `workflow_dispatch`; job `cut` runs only on `main` |
 | Release rules | Milestone, issues, green CI, tag last, no changelog file | [CLAUDE.md][claude] | *Release process* |
+
+## Maintaining from the cloud
+
+No step needs a local machine: work happens in Copilot cloud sessions or on github.com, and Actions does the rest.
+
+- **Cloud sessions.** [copilot-setup-steps.yml][setupwf] gives each Copilot cloud session full history, PyYAML, and the Claude Code CLI, so the suite can run there. GitHub fixes the job name and reads the file from `main`.
+- **Health.** [health.yml][healthwf] runs every Monday and on demand. It installs the newest Claude Code and Copilot CLI, validates the plugin, and runs [check-hosts.sh][hosts], which installs the plugin in both CLIs in temporary homes. A failure opens one issue, or comments on the open one. It runs no model, so it cannot show that a skill triggers.
+- **Dependencies.** Dependabot proposes GitHub Actions updates once a month in one pull request.
+- **Release.** Run `cut release`, as described above.
+
+**Known limit.** GitHub pauses scheduled workflows in a public repository after 60 days without activity. Enable `health` again from the Actions tab.
 
 ## Framework caps and self-test
 
@@ -90,8 +105,8 @@ feature-crew/
 ├── skills/fc-*/               # eleven skills
 ├── agents/fc-*.md             # six unpinned role prompts
 ├── hooks/                     # SessionStart routing hook and its payload
-├── .github/workflows/         # test, release, and wiki pipelines
-├── scripts/                   # wiki publisher, checker, cost report, and tests
+├── .github/workflows/         # test, release, wiki, health, and cloud setup
+├── scripts/                   # wiki, release, host check, cost report, and tests
 ├── wiki/                      # this wiki: English pages and -zh-CN twins
 ├── evals/                     # claude plugin eval behavior cases (run by hand)
 ├── tests/framework_test.sh
@@ -125,4 +140,9 @@ Every content page has an English file and a Chinese twin, `Page.md` and `Page-z
 [checkwiki]: https://github.com/D0n9X1n/feature-crew/blob/main/scripts/check-wiki.py
 [costrep]: https://github.com/D0n9X1n/feature-crew/blob/main/scripts/cost-report.sh
 [rel]: https://github.com/D0n9X1n/feature-crew/blob/main/.github/workflows/release.yml
+[cutwf]: https://github.com/D0n9X1n/feature-crew/blob/main/.github/workflows/cut-release.yml
+[cutsh]: https://github.com/D0n9X1n/feature-crew/blob/main/scripts/cut-release.sh
+[setupwf]: https://github.com/D0n9X1n/feature-crew/blob/main/.github/workflows/copilot-setup-steps.yml
+[healthwf]: https://github.com/D0n9X1n/feature-crew/blob/main/.github/workflows/health.yml
+[hosts]: https://github.com/D0n9X1n/feature-crew/blob/main/scripts/check-hosts.sh
 [ship]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-ship/SKILL.md

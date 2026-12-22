@@ -18,6 +18,7 @@ flowchart TB
     mainb[("main 分支")]
     wikiwf["publish-wiki.yml<br/>每次推送到 main 后镜像 wiki/"]
     wikirepo[("GitHub wiki<br/>feature-crew.wiki，master")]
+    cut["cut-release.yml<br/>在 Actions 页面运行"]
     tag["版本标签<br/>vMAJOR.MINOR.PATCH，最后推送"]
     rel["release.yml<br/>重新运行 test.yml，拒绝不在 main 上的标签"]
     ghrel[("GitHub release<br/>由提交生成的说明")]
@@ -28,14 +29,16 @@ flowchart TB
     merge -->|落到| mainb
     mainb -->|推送触发| wikiwf
     wikiwf -->|推送有变化的页面| wikirepo
-    mainb -->|维护者打标签| tag
-    tag -->|触发| rel
+    mainb -->|维护者运行| cut
+    cut -->|打标签，并在其上启动 release.yml| tag
+    mainb -->|或维护者手动打标签| tag
+    tag -->|启动| rel
     rel -->|发布| ghrel
 ```
 
 **图例：** 矩形是步骤或工作流，六边形是关卡，圆柱是 GitHub 保存的状态。箭头表示谁触发谁；每个标签说明沿途发生的事。
 
-**要点：** `main` 之后的一切都是自动的，只有打标签除外。每次推送到 `main` 都会重新发布 wiki；只有维护者最后推送版本标签时才会发布版本，因为推送标签就等于发布。
+**要点：** `main` 之后的一切都是自动的，只有打标签除外。每次推送到 `main` 都会重新发布 wiki；只有维护者最后运行 `cut release` 或推送版本标签时才会发布版本，因为这一步就等于发布。
 
 **逐步说明**
 
@@ -44,7 +47,7 @@ flowchart TB
 3. **规则集。** 仓库规则集 "Require test workflow on main" 要求合并前三项检查都通过。
 4. **合并。** `/fc-ship` 用 `--match-head-commit` 做 squash 合并，不使用管理员绕过，然后确认 PR 显示 MERGED，且合并后的树等于 head 的树。
 5. **Wiki。** `publish-wiki.yml` 在每次推送到 `main` 后运行。它检出运行时的 `main`，因此重新运行旧的运行不会发布过时的页面。它用该作业的短期令牌克隆 wiki 仓库，用 `scripts/publish-wiki.sh` 从 `wiki/` 重建顶层页面，只有页面有变化时才推送到 wiki 的 `master`。运行是串行的，而且只有这个作业可以写入。
-6. **发布。** 维护者给 `main` 打上 `vMAJOR.MINOR.PATCH` 标签，并最后推送标签（`git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`）。先在发布 PR 中更新 `.claude-plugin/plugin.json` 的版本。`release.yml` 重新运行 `test.yml`，拒绝不在 `main` 上、或不等于 `v` 加该版本的标签，并根据上一个标签以来的提交发布版本说明。这份说明就是唯一的变更日志。
+6. **发布。** 先在发布 PR 中更新 `.claude-plugin/plugin.json` 的版本。合并后，在 Actions 页面对 `main` 运行 `cut release` 工作流。只有当 `main` 仍在该提交、该提交来自已合并的拉取请求、`test.yml` 在其上通过、且该版本尚未发布时，它才会给该提交打标签并启动 `release.yml`。手动推送标签仍然可用（`git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`）。`release.yml` 重新运行 `test.yml`，拒绝不是标签、不在 `main` 上、或不等于 `v` 加该版本的引用，检查标签在运行期间没有移动，并根据上一个标签以来的提交发布版本说明。这份说明就是唯一的变更日志。
 
 | 组件 | 职责 | 关键文件 | 证据 |
 |---|---|---|---|
@@ -52,8 +55,20 @@ flowchart TB
 | 规则集 | 三项检查通过前阻止合并 | 仓库设置 | GitHub API：规则集 "Require test workflow on main" |
 | fc-ship | 只合并已验证的 head，然后清理 | [fc-ship SKILL.md][ship] | 第 5 节，*Merge* |
 | publish-wiki.yml | 每次推送到 `main` 后把 `wiki/` 镜像到 GitHub wiki | [publish-wiki.yml][pubwf], [publish-wiki.sh][pubsh], [test-wiki-publish.sh][pubtest], [check-wiki.py][checkwiki] | 作业 `publish`：串行，只有该作业有 `contents: write` |
-| release.yml | 重新运行测试，然后发布版本说明 | [release.yml][rel] | 触发器：标签 `v*`；作业 `test` 和 `release` |
+| release.yml | 重新运行测试，然后发布版本说明 | [release.yml][rel] | 触发器：标签 `v*` 和 `workflow_dispatch`；作业 `test` 和 `release` |
+| cut-release.yml | 给已合并且检查通过的 `main` head 打标签并启动发布 | [cut-release.yml][cutwf], [cut-release.sh][cutsh] | 触发器 `workflow_dispatch`；作业 `cut` 只在 `main` 上运行 |
 | 发布规则 | 里程碑、issue、CI 全部通过、最后打标签、没有变更日志文件 | [CLAUDE.md][claude] | *Release process* |
+
+## 在云端维护
+
+没有任何步骤需要本地机器：工作在 Copilot 云端会话或 github.com 上完成，其余由 Actions 处理。
+
+- **云端会话。** [copilot-setup-steps.yml][setupwf] 为每个 Copilot 云端会话准备完整历史、PyYAML 和 Claude Code CLI，使测试套件可以在那里运行。作业名由 GitHub 规定，文件从 `main` 读取。
+- **健康检查。** [health.yml][healthwf] 每周一运行，也可以手动运行。它安装最新的 Claude Code 和 Copilot CLI，验证插件，并运行 [check-hosts.sh][hosts]，在临时主目录中把插件装进两个 CLI。失败时会新建一个 issue，已有打开的 issue 时则在其中评论。它不运行任何模型，因此不能证明技能会被触发。
+- **依赖。** Dependabot 每月用一个拉取请求提出 GitHub Actions 更新。
+- **发布。** 按上文运行 `cut release`。
+
+**已知限制。** 公共仓库 60 天没有活动时，GitHub 会暂停定时工作流。请在 Actions 页面重新启用 `health`。
 
 ## 框架上限与自测
 
@@ -90,8 +105,8 @@ feature-crew/
 ├── skills/fc-*/               # eleven skills
 ├── agents/fc-*.md             # six unpinned role prompts
 ├── hooks/                     # SessionStart 路由钩子及其内容
-├── .github/workflows/         # test, release, and wiki pipelines
-├── scripts/                   # wiki publisher, checker, cost report, and tests
+├── .github/workflows/         # test, release, wiki, health, and cloud setup
+├── scripts/                   # wiki, release, host check, cost report, and tests
 ├── wiki/                      # this wiki: English pages and -zh-CN twins
 ├── evals/                     # claude plugin eval 行为用例（手动运行）
 ├── tests/framework_test.sh
@@ -125,4 +140,9 @@ feature-crew/
 [checkwiki]: https://github.com/D0n9X1n/feature-crew/blob/main/scripts/check-wiki.py
 [costrep]: https://github.com/D0n9X1n/feature-crew/blob/main/scripts/cost-report.sh
 [rel]: https://github.com/D0n9X1n/feature-crew/blob/main/.github/workflows/release.yml
+[cutwf]: https://github.com/D0n9X1n/feature-crew/blob/main/.github/workflows/cut-release.yml
+[cutsh]: https://github.com/D0n9X1n/feature-crew/blob/main/scripts/cut-release.sh
+[setupwf]: https://github.com/D0n9X1n/feature-crew/blob/main/.github/workflows/copilot-setup-steps.yml
+[healthwf]: https://github.com/D0n9X1n/feature-crew/blob/main/.github/workflows/health.yml
+[hosts]: https://github.com/D0n9X1n/feature-crew/blob/main/scripts/check-hosts.sh
 [ship]: https://github.com/D0n9X1n/feature-crew/blob/main/skills/fc-ship/SKILL.md

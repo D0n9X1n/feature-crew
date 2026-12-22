@@ -8,6 +8,9 @@ Check every incoming finding, such as QA results or PR comments, against the cod
 ## Checkpoint
 After each task or gate transition, and before a requested handoff or compaction, refresh a checkpoint of at most 25 lines at `$(git rev-parse --git-path fc-checkpoint.md)`, which is git-private and worktree-local. Record worktree and HEAD, approvals, stage, next action, blockers, and evidence and provenance links. On resume, reconcile HEAD, status, and diff against it, and re-verify stale evidence. Record a receipt, as `/fc-clean` defines it, for each leftover you create, with temp files under one `mktemp -d` root.
 
+## Small context
+Every turn rereads the whole session, so keep bulk out of it. Send output that may be long to a temp file, then print the exit status, the summary, and every failure. Read the ranges you need, and do not reread a file already in context unless it changed. Where the track allows dispatches, hand broad reading to a search helper that returns findings with sources; Just Do It reads directly. This drops bulk, never evidence: a done claim still shows its command and result.
+
 ## Change size
 Load [smallest-change.md](smallest-change.md) before writing production code, and paste it into every developer task. End every final report with `Not checked:` and any risk the user must know.
 

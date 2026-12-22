@@ -4,6 +4,9 @@ on:
   push:
     tags:
       - "v*"
+  # Started by cut-release.yml on a tag, because a tag pushed with GITHUB_TOKEN
+  # starts no workflow.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,6 +26,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Refuse a ref that is not a tag
+        # A dispatch can name a branch, even one that is called v1.2.3.
+        run: |
+          [ "$GITHUB_REF_TYPE" = tag ] || { echo "::error::$GITHUB_REF is not a tag"; exit 1; }
 
       - name: Refuse to release a tag that is not on main
         run: |
@@ -131,6 +139,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          bash scripts/check-release-tag.sh "$GITHUB_REF_NAME" "$GITHUB_SHA"
           gh release create "${GITHUB_REF_NAME}" \
             --title "${GITHUB_REF_NAME}" \
             --notes-file release-notes.md \

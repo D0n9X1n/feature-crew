@@ -1,0 +1,36 @@
+# Prepares every Copilot cloud session on this repository. The job name is fixed
+# by GitHub, and the file takes effect from the default branch.
+name: Copilot setup steps
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/copilot-setup-steps.yml]
+  pull_request:
+    paths: [.github/workflows/copilot-setup-steps.yml]
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The self-test runs old installers from their tags.
+          fetch-depth: 0
+
+      - name: Install PyYAML for the self-test
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user pyyaml \
+            || python3 -m pip install --user --break-system-packages pyyaml
+          python3 -c 'import yaml; print("PyYAML", yaml.__version__)'
+
+      - name: Install the Claude Code CLI for plugin validation
+        run: |
+          set -euo pipefail
+          npm install -g @anthropic-ai/claude-code@2.1.296
+          claude plugin validate . --strict

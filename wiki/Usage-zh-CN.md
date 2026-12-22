@@ -25,6 +25,47 @@ copilot plugin install feature-crew@feature-crew
 - Claude Code 每个市场名称只保留一个来源：如果某个项目从另一个来源声明了 `feature-crew`，切换你的安装来源也会改变项目的来源，`--uninstall` 会移除项目的安装，但项目设置保留。
 - 从 Git URL 添加的 Copilot 市场按 Copilot 显示的 `URL:` 标签匹配；这一路径只用桩 CLI 测试过。
 
+## 日常使用
+
+按上面的方法为用户安装后，两个 CLI 的每个新会话都带有这些技能和路由钩子。直接描述要做的事即可，不需要任何命令。要检查是否生效，运行 `claude plugin list` 或 `copilot plugin list`。
+
+**为一个仓库启用。** 把下面的内容提交为 `.claude/settings.json`，两个 CLI 都会读取：
+
+```json
+{
+  "enabledPlugins": { "feature-crew@feature-crew": true },
+  "extraKnownMarketplaces": {
+    "feature-crew": { "source": { "source": "github", "repo": "D0n9X1n/feature-crew" } }
+  }
+}
+```
+
+- **Claude Code：** 在仓库中运行一次下面的命令。它们会写入该文件；每位贡献者在信任该文件夹后也各运行一次：
+
+```bash
+claude plugin marketplace add D0n9X1n/feature-crew --scope project
+claude plugin install feature-crew@feature-crew --scope project
+```
+
+- **Copilot CLI：** 它从该文件读取插件市场。GitHub 文档说明它会自动为该仓库安装已启用的插件；如果没有，运行 `copilot plugin install feature-crew@feature-crew`。要在某台机器上停用，在 `.github/copilot/settings.local.json` 中把该插件设为 `false`。
+- **云端 Copilot：** GitHub 文档说明它读取同一个文件。
+- **网页版 Claude Code：** 它不会添加仓库声明的插件市场，所以这个文件不会在那里启用插件。
+
+**保持最新。** 运行 `/fc-update`。在 Claude Code 中，也可以在 `/plugin` 的 Marketplaces 标签页打开自动更新。在 Copilot CLI 中，`autoUpdate` 只在用户设置里有效，在仓库文件里无效。
+
+## 模型与成本
+
+主会话是最大的成本，因为每一轮都会重新读取全部上下文，所以无关的工作请开新会话。其余工作由 Feature-Crew 分配：
+
+| 工作 | 模型 |
+|---|---|
+| 主会话、规格、计划、综合 | 你选择的模型 |
+| 搜索 | 更便宜的模型；Copilot CLI 的搜索代理已有自己的默认模型 |
+| 已批准的计划写得足够具体、且风险低的 Complex 开发任务 | 可以使用同一供应商的更便宜的模型；出现问题就交回你的模型 |
+| 每次硬性关卡审查 | 另一个家族，审查者与以前相同 |
+
+小修复仍然不派发任何代理。更便宜的开发者尚未经过实际测量；早期设计在唯一一次测试中的成本是原来的 2.1 倍（[issue 103](https://github.com/D0n9X1n/feature-crew/issues/103)）。可以用 [cost-report.sh](https://github.com/D0n9X1n/feature-crew/blob/main/scripts/cost-report.sh) 检查你自己的运行。`/fc-review` 和 `/fc-second-opinion` 使用会话的推理强度；如果某次审查值得更多投入，先把它调高（Claude Code 中用 `/effort`）。
+
 ## 描述需求
 
 不需要了解斜杠命令。Feature-Crew 会区分可以直接查到的事实、需要多方来源的证据、由用户决定的事项、尚未解决的方案、对已选定重大决定的对抗性信心检查，以及无法解释的故障。第一种它直接查找，其余的交给相应的技能。一个子技能解决一类问题后返回发起它的流程，该流程继续执行，不会递归调用，也不会对未变化的缺口重复处理。
