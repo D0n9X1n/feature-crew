@@ -20,4 +20,5 @@ from app import article_url
 def test_plain_title():
     assert article_url("hello") == "/articles/hello"
 PY
+unset GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
 git init -q && git add -A && git -c user.email=eval@example.com -c user.name=eval commit -qm init

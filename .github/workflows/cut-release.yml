@@ -1,0 +1,28 @@
+# Release from the Actions tab: tags the head of main as v + the plugin.json
+# version, then starts release.yml on that tag. See scripts/cut-release.sh.
+name: cut release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: cut-release
+
+jobs:
+  cut:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag main and start the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/cut-release.sh

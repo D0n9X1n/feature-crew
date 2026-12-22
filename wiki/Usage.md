@@ -25,6 +25,47 @@ Skills keep their names, such as `/fc-build-or-fix`. Agents register as `feature
 - Claude Code keeps one source per marketplace name: if a project declares `feature-crew` from another source, switching your install's source moves the project's too, and `--uninstall` drops the project's install while its settings stay.
 - A Copilot marketplace added from a Git URL is matched by the `URL:` label Copilot prints; that path is tested only with stub CLIs.
 
+## Daily use
+
+After the user-wide install above, every new session in either CLI has the skills and the routing hook. Just describe the work; no command is needed. To check, run `claude plugin list` or `copilot plugin list`.
+
+**Turn it on for a repository.** Commit this as `.claude/settings.json`; both CLIs read it:
+
+```json
+{
+  "enabledPlugins": { "feature-crew@feature-crew": true },
+  "extraKnownMarketplaces": {
+    "feature-crew": { "source": { "source": "github", "repo": "D0n9X1n/feature-crew" } }
+  }
+}
+```
+
+- **Claude Code:** run these once in the repository. They write the file, and each contributor runs them once after trusting the folder:
+
+```bash
+claude plugin marketplace add D0n9X1n/feature-crew --scope project
+claude plugin install feature-crew@feature-crew --scope project
+```
+
+- **Copilot CLI:** it reads the marketplace from the file. GitHub documents that it installs the enabled plugins for that repository by itself; if yours does not, run `copilot plugin install feature-crew@feature-crew`. To opt out on one machine, set the plugin to `false` in `.github/copilot/settings.local.json`.
+- **Copilot in the cloud:** GitHub documents that it reads the same file.
+- **Claude Code on the web:** it does not add marketplaces that a repository declares, so this file does not turn the plugin on there.
+
+**Keep it current.** Run `/fc-update`. In Claude Code you can also turn on automatic updates in `/plugin`, on the Marketplaces tab. In Copilot CLI, `autoUpdate` works only in your user settings, not in a repository's file.
+
+## Models and cost
+
+The main session is the largest cost, because every turn rereads its whole context, so start a new session for unrelated work. Feature-Crew splits the rest:
+
+| Work | Model |
+|---|---|
+| Main session, specs, plans, synthesis | the model you chose |
+| Searches | a cheaper one; Copilot CLI's search agent already has its own default |
+| Complex developer tasks that the approved plan spells out and that carry low risk | may use a cheaper one from the same vendor; trouble sends the work back to your model |
+| Every hard-gate review | another family, the same reviewer as before |
+
+A small fix still dispatches nothing. The cheaper developer has not been measured live yet; [issue 103](https://github.com/D0n9X1n/feature-crew/issues/103) tracks that. `/fc-review` and `/fc-second-opinion` use your session's effort; raise it (`/effort` in Claude Code) before a review that deserves more.
+
 ## Describe the need
 
 Slash-command knowledge is optional. Feature-Crew distinguishes a directly discoverable fact, multi-source evidence, a user-owned decision, an unresolved approach, adversarial confidence in a chosen consequential decision, and an unexplained failure. It looks up the first and routes the others to the appropriate skill. A subskill resolves one category, returns to the originating flow, and that flow resumes without recursive invocation or repetition of an unchanged gap.

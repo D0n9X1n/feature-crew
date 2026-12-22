@@ -27,4 +27,5 @@ class GreetTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 PY
+unset GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
 git init -q && git add -A && git -c user.email=eval@example.com -c user.name=eval commit -qm init

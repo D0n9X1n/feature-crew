@@ -1,7 +1,6 @@
 ---
 name: fc-review
 description: Reviews an existing artifact — a diff, a PR, a spec, a plan — against correctness, spec compliance, and maintainability, and returns the findings that matter. Use when the user asks to review, audit, or check work, especially work they did not just watch being written. Do NOT use for judging a decision or claim with no artifact (use /fc-second-opinion), and do NOT use on a diff /fc-build-or-fix just produced — that pipeline reviews its own output.
-effort: max
 disallowed-tools: Write Edit NotebookEdit
 ---
 

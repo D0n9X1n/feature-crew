@@ -17,7 +17,7 @@ If another flow invoked this skill, do not grill: list the missing requirement i
 
 ## 2 — Panel
 
-Dispatch **3 subagents in parallel**, each pinned to exactly one stance. Never send the same prompt three times — identical prompts return three shades of one idea.
+Dispatch **3 subagents in parallel**, each pinned to exactly one stance. Never send the same prompt three times — identical prompts return three shades of one idea. The stance is the whole mechanic; do not add a persona or biography.
 
 Default stances:
 
@@ -59,10 +59,3 @@ The user approving the spec is a hard gate. Never invoke `/fc-build-or-fix` from
 
 - **Max 9 panel/review dispatches** — 3 panel + up to 3 re-dispatch + 1 cross-audit + 2 survey (author and validator, only on a direct invocation without a survey), including descendants at any depth. Reserve the audit slot; re-spawns and descendants count. Pause for user approval before exceeding the cap or starting a second diversity round.
 - The only nested skill call is the `/fc-grill-me` leaf; it returns here without invoking skills. For any other missing category, return to the invoking flow to reclassify a distinct gap; do not self-invoke or recurse, per `/fc-build-or-fix`.
-
-## Anti-patterns
-
-- Same prompt to 3 agents (no diversity).
-- Personas with biographies instead of stances — the stance is the whole mechanic.
-- Presenting 3 options with no recommendation.
-- Writing a spec before the user picked a direction.

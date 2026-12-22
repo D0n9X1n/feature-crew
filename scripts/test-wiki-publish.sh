@@ -22,7 +22,7 @@ fail() {
 
 # Fixture commits must not depend on the caller's Git configuration or step output.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-unset GITHUB_OUTPUT
+unset GITHUB_OUTPUT GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

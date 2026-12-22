@@ -25,7 +25,7 @@ Releases are cut by CI on tag push. The tag is last because pushing it publishes
 2. Give each distinct work item an issue assigned to that milestone.
 3. Assign the PR to the milestone and close its issues with `Closes #N` lines.
 4. Merge to `main` only with `.github/workflows/test.yml` green.
-5. Tag `main` as `vMAJOR.MINOR.PATCH`; never tag an unmerged branch.
+5. Run the `cut release` workflow on `main`, or tag `main` as `vMAJOR.MINOR.PATCH` by hand; never tag an unmerged branch.
 6. `.github/workflows/release.yml` reruns the suite and publishes the release body.
 
 **No changelog file.** The GitHub release body is generated from commits between tags and is the sole changelog. Write commit subjects worth publishing. Body structure: `## <project> <tag>`, then `### Commits`, `### Contents`, `### Validation`, `### Install`. Versioning defaults to semver; an explicit approved version decision overrides that default.
@@ -49,9 +49,9 @@ The wiki is Feature-Crew's documentation center; README.md keeps only an introdu
 | Session routing hook and its payload | `hooks/` |
 | Self-test | `tests/framework_test.sh` |
 | Behavior evals (`claude plugin eval`, run by hand) | `evals/` |
-| CI | `.github/workflows/` |
+| CI, weekly health check, cloud session setup | `.github/workflows/` |
 | Wiki pages (English entry points) | `wiki/Home.md`, `wiki/Usage.md`, `wiki/Architecture.md`, `wiki/Development-and-Release.md` |
-| Wiki publisher, checker, and their test | `scripts/` |
+| Wiki publisher and checker, release cutter, host check, their tests | `scripts/` |
 
 ## Install
 

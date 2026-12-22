@@ -1,0 +1,13 @@
+{
+  "enabledPlugins": {
+    "feature-crew@feature-crew": true
+  },
+  "extraKnownMarketplaces": {
+    "feature-crew": {
+      "source": {
+        "source": "github",
+        "repo": "D0n9X1n/feature-crew"
+      }
+    }
+  }
+}

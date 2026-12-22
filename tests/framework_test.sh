@@ -3279,6 +3279,7 @@ fi
 # Behavior: the skill's own commands, run in fixture repositories isolated from
 # the user's git configuration.
 t78_env() {
+  unset GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 }
@@ -4180,9 +4181,10 @@ fi
 # industry checks. Section-scoped like T81; each clause has its own mutation.
 t84_doc_designer=agents/fc-designer.md
 t84_doc_bof=skills/fc-build-or-fix/SKILL.md
+t84_doc_vote=skills/fc-build-or-fix/reference/preview-vote.md
 t84_doc_gates=skills/fc-build-or-fix/reference/gates-and-dispatch.md
 t84_doc_complex=skills/fc-build-or-fix/reference/complex-track.md
-t84_docs=(designer bof complex gates)
+t84_docs=(designer bof vote complex gates)
 # label|doc|section start|section end|clause
 t84_rules=(
   'preview-file|designer|^## Brief mode$|^## |**Preview:** one self-contained HTML file in a temp directory outside the repo'
@@ -4201,19 +4203,20 @@ t84_rules=(
   'vote-worked|designer|^## Critique mode$|^## |Worked vote: aliases A, B, C, and D are requested; A records model 1, B and C both record model 2, and D'"'"'s provider says it serves no such model → two voters, models 1 and 2, and model 2 must approve in both its records; D is reported. Had D recorded a third model, it would be a third voter.'
   'vote-worked-missing|designer|^## Critique mode$|^## |If model 1 rejects and its request on the revision hits a rate limit, model 1 is a required voter missing from the final round → `GATE UNSATISFIED`.'
   'gate-preview-confirm|bof|^2\. \*\*User approves the spec|^3\. |for a user-visible interface, the user also confirms one option of the `fc-designer` preview'
-  'gate-vote-stands-in|bof|^## Hard gates$|^## |this vote stands in for the user'"'"'s approval, not for the cross-family audit, so the author'"'"'s own family may vote while every other record check still applies'
-  'gate-vote-parallel|bof|^## Hard gates$|^## |the author'"'"'s own model included, all in parallel.'
-  'gate-vote-advisory|bof|^## Hard gates$|^## |A vote approves when it has no CRITICAL and no unmet brief item; IMPORTANT findings go to the revision as advice.'
-  'gate-vote-keeps|bof|^## Hard gates$|^## |Every stop keeps the preview and its findings for the user.'
+  'gate-vote-pointer|bof|^## Hard gates$|^## |Under autonomy a user-visible interface still needs approval of its preview: load [reference/preview-vote.md](reference/preview-vote.md) and run its vote; if it cannot be loaded, stop the UI step with `GATE UNSATISFIED`.'
+  'gate-vote-stands-in|vote|^## Vote$|^## |this vote stands in for the user'"'"'s approval, not for the cross-family audit, so the author'"'"'s own family may vote while every other record check still applies'
+  'gate-vote-parallel|vote|^## Vote$|^## |the author'"'"'s own model included, all in parallel.'
+  'gate-vote-advisory|vote|^## Vote$|^## |A vote approves when it has no CRITICAL and no unmet brief item; IMPORTANT findings go to the revision as advice.'
+  'gate-vote-keeps|vote|^## Vote$|^## |Every stop keeps the preview and its findings for the user.'
   'dispatch-vote-parallel|gates|^## Dispatch rules$|^## |and preview voters run in parallel (hard gate 2).'
   'complex-reviewer-failover|complex|^## Flow$|^1\. |Missing author evidence leaves the gate unsatisfied; a reviewer with missing evidence or a family collision fails over to the next candidate, and the gate is unsatisfied when none is left.'
   'complex-preview-branch|complex|^4\. \*\*User approves the spec|^5\. |the user'"'"'s confirmed preview option is needed too, or under autonomy the recorded preview vote (hard gate 2).'
-  'gate-preview-autonomy|bof|^## Hard gates$|^## |Under autonomy the preview is not waived;'
-  'gate-preview-not-waived|bof|^## Hard gates$|^## |name the one option to build, then dispatch a blind `feature-crew:fc-designer` critique of that preview revision to every candidate the harness can request'
-  'gate-vote-grouped|bof|^## Hard gates$|^## |Group the vote by recorded model, not alias. The required voters are the author'"'"'s model, every candidate whose id is known, and every model any round has recorded; pass only when the final round holds a verified approval from each, in every record it produced, and at least two families voted.'
-  'gate-vote-no-model|bof|^## Hard gates$|^## |Exclude a request only when its provider says it serves no such model, and report it; a timeout, rate limit, or substitution is not that evidence.'
-  'gate-vote-stops|bof|^## Hard gates$|^## |A required voter missing from the final round, a missing or mixed record, any other failed request, or a safety refusal stops the UI step with `GATE UNSATISFIED`; no failover inside the vote.'
-  'gate-vote-revision|bof|^## Hard gates$|^## |A rejection gets one revision carrying all findings and a fresh blind vote by the same candidates; a second rejection stops the UI step with `GATE UNSATISFIED`.'
+  'gate-preview-autonomy|vote|^## Vote$|^## |Under autonomy the preview is not waived;'
+  'gate-preview-not-waived|vote|^## Vote$|^## |name the one option to build, then dispatch a blind `feature-crew:fc-designer` critique of that preview revision to every candidate the harness can request'
+  'gate-vote-grouped|vote|^## Vote$|^## |Group the vote by recorded model, not alias. The required voters are the author'"'"'s model, every candidate whose id is known, and every model any round has recorded; pass only when the final round holds a verified approval from each, in every record it produced, and at least two families voted.'
+  'gate-vote-no-model|vote|^## Vote$|^## |Exclude a request only when its provider says it serves no such model, and report it; a timeout, rate limit, or substitution is not that evidence.'
+  'gate-vote-stops|vote|^## Vote$|^## |A required voter missing from the final round, a missing or mixed record, any other failed request, or a safety refusal stops the UI step with `GATE UNSATISFIED`; no failover inside the vote.'
+  'gate-vote-revision|vote|^## Vote$|^## |A rejection gets one revision carrying all findings and a fresh blind vote by the same candidates; a second rejection stops the UI step with `GATE UNSATISFIED`.'
   'jdi-ui-floor|bof|^## Step 1|^## |A change to how a user-visible interface looks or behaves is never Just Do It; only a mechanical copy fix (spelling, grammar, punctuation) that keeps the meaning of the action and its consequences stays eligible.'
 )
 t84_contract() { # root holding the t84_doc_* paths
@@ -5922,10 +5925,232 @@ if [ -z "$t90_err" ]; then
   t90_mutate extra-eof-newline "$t90_ref" "is exempt." $'is exempt.\n' moved-text-changed
   t90_mutate entry-no-reload "$t90_bof" ", and reload it before judging any returned verdict if it is not;" ";" entry-pointer
   t90_mutate stale-link "$t90_ref" "](gate-provenance.md)" "](reference/gate-provenance.md)" "moved-text-changed reference-links"
-  t90_mutate section-back-in-skill "$t90_bof" "## Anti-patterns" $'## One-clue mode\n\n## Anti-patterns' "still-in-skill:One-clue mode"
+  t90_mutate section-back-in-skill "$t90_bof" "## Hard gates" $'## One-clue mode\n\n## Hard gates' "still-in-skill:One-clue mode"
 fi
 [ -z "$t90_err" ] && ok "T90 gated-track rules on demand: moved byte for byte, fail-closed pointers in the build skill and six citers" \
                    || bad "T90 lean build skill contract" "missing:$t90_err"
+
+# ---------------------------------------------------------------- T91
+# v6.11.0 lower cost (#107, #108, #109). Each clause has a removal mutation.
+# The model split sits ABOVE the canonical audit text, whose hash T90 pins.
+t91_rules=(
+  'small-context|skills/fc-build-or-fix/reference/run-discipline.md|^## Small context$|Send output that may be long to a temp file, then print the exit status, the summary, and every failure.'
+  'small-context-ranges|skills/fc-build-or-fix/reference/run-discipline.md|^## Small context$|do not reread a file already in context unless it changed'
+  'search-host-default|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|send no `model` when the host documents a cheaper default for its search agent (Copilot `explore`)'
+  'search-price-unknown|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|If the price order is unknown, send none.'
+  'search-recheck|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|The caller rechecks at the source every claim its decision rests on.'
+  'search-cap|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|the rerun counts toward the caller'"'"'s dispatch cap, and with no slot left the gap is reported.'
+  'dev-plan|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|only when the approved plan names the exact files, tests, and expected results'
+  'dev-risk|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|touches no security, data, migration, public API, concurrency, or prompt text'
+  'dev-same-reviewer|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|The default author wrote the task, so its family joins the developer'"'"'s recorded family in the author family set'
+  'dev-not-reviewer|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|Never request a developer from the family that review would use'
+  'dev-back-up|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|An ambiguity, a blocked task, an edit outside the named files, a weakened test, or any CRITICAL sends the next cycle to the default author'
+  'dev-resume|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|Otherwise a fix cycle resumes the same developer'
+  'never-cheaper|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|Specs, plans, synthesis, panels, preview votes, and every review keep the default rules.'
+  'explicit-choice|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|An explicit user choice wins, and a refusal, error, or limit follows *Dispatch rules*.'
+  'search-cheapest|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|otherwise request the cheapest listed candidate able to read and cite'
+  'search-rerun|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|Rerun an unusable result once at the authoring default;'
+  'dev-complex-only|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|**Developers**, Complex only:'
+  'dev-vendor|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|a cheaper candidate from the session vendor'"'"'s own list'
+  'dev-authors-kept|skills/fc-build-or-fix/reference/gates-and-dispatch.md|^## Cheaper workers$|and every contributing model stays in the author set.'
+  'small-context-jdi|skills/fc-build-or-fix/reference/run-discipline.md|^## Small context$|Where the track allows dispatches, hand broad reading to a search helper that returns findings with sources; Just Do It reads directly.'
+  'research-pointer|skills/fc-research/SKILL.md|^## Phase 1|Pick each search worker'"'"'s model by *Cheaper workers* in `gates-and-dispatch.md`.'
+  'explain-pointer|skills/fc-explain/SKILL.md|^## Scope and map$|Pick helper models by *Cheaper workers* in `gates-and-dispatch.md`'
+  'complex-pointer|skills/fc-build-or-fix/reference/complex-track.md|^## Flow$|or the cheaper developer that [*Cheaper workers*](gates-and-dispatch.md) allows'
+)
+t91_contract() { # root
+  local entry label path from text section errors="" f
+  for entry in "${t91_rules[@]}"; do
+    IFS='|' read -r label path from text <<< "$entry"
+    section=$(awk -v h="$from" '$0 ~ h { on=1; next } /^## / { on=0 } on' "$1/$path" 2>/dev/null)
+    [[ "$section" == *"$text"* ]] || errors="$errors $label"
+  done
+  for f in "$1"/skills/*/SKILL.md; do
+    awk 'NR>1 && /^---$/ { exit } /^effort:/ { found=1 } END { exit !found }' "$f" \
+      && errors="$errors forced-effort:$(basename "$(dirname "$f")")"
+  done
+  printf '%s\n' "$errors"
+}
+t91_err=$(t91_contract .)
+if [ -z "$t91_err" ]; then
+  t91_mut=$(mktemp -d)
+  CLEANUP_PATHS+=("$t91_mut")
+  cp -R skills "$t91_mut/"
+  t91_bad=""
+  for t91_entry in "${t91_rules[@]}"; do
+    IFS='|' read -r t91_label t91_path t91_from t91_text <<< "$t91_entry"
+    t91_orig=$(cat "$t91_path")
+    printf '%s\n' "${t91_orig/"$t91_text"/}" > "$t91_mut/$t91_path"
+    [ "$(t91_contract "$t91_mut")" = " $t91_label" ] || t91_bad="$t91_bad $t91_label"
+    cp "$t91_path" "$t91_mut/$t91_path"
+  done
+  awk 'NR==2 { print "effort: max" } 1' skills/fc-review/SKILL.md > "$t91_mut/skills/fc-review/SKILL.md"
+  [ "$(t91_contract "$t91_mut")" = " forced-effort:fc-review" ] || t91_bad="$t91_bad forced-effort"
+  [ -z "$t91_bad" ] && ok "T91 each lower-cost clause and the effort rule is rejected when mutated" \
+                     || bad "T91 lower-cost mutations" "survived:$t91_bad"
+fi
+[ -z "$t91_err" ] && ok "T91 small context, cheaper workers with the same reviewer, session effort" \
+                   || bad "T91 lower-cost contract" "missing:$t91_err"
+
+# ---------------------------------------------------------------- T92
+# v6.11.0 daily use and cloud upkeep (#110, #111): the per-repository settings
+# both CLIs read, and the structure of the cloud workflows.
+if ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import yaml' >/dev/null 2>&1; then
+  skip "T92 cloud workflow structure (PyYAML unavailable)"
+elif t92_out=$(python3 - <<'PY' 2>&1
+import json, pathlib, yaml
+errs = []
+def need(ok, msg):
+    if not ok: errs.append(msg)
+def load(name):
+    d = yaml.safe_load(pathlib.Path(".github", name).read_text())
+    return d, (d.get("on", d.get(True)) or {}), "\n".join(str(s.get("run", "")) for j in d.get("jobs", {}).values() for s in j.get("steps", []))
+
+s = json.loads(pathlib.Path(".claude/settings.json").read_text())
+need(s == {"enabledPlugins": {"feature-crew@feature-crew": True},
+           "extraKnownMarketplaces": {"feature-crew": {"source": {"source": "github", "repo": "D0n9X1n/feature-crew"}}}}, "settings")
+
+d, on, run = load("workflows/copilot-setup-steps.yml")
+need(list(d["jobs"]) == ["copilot-setup-steps"], "setup-job-name")
+need(d["jobs"]["copilot-setup-steps"].get("permissions") == {"contents": "read"}, "setup-permissions")
+need(any(st.get("with", {}).get("fetch-depth") == 0 for st in d["jobs"]["copilot-setup-steps"]["steps"]), "setup-full-history")
+need("import yaml" in run, "setup-pyyaml-verified")
+
+d, on, run = load("workflows/health.yml")
+need({"schedule", "workflow_dispatch"} <= set(on), "health-triggers")
+need(d.get("permissions") == {"contents": "read"}, "health-default-permissions")
+need("scripts/check-hosts.sh" in run and "claude plugin validate . --strict" in run, "health-checks")
+need("@anthropic-ai/claude-code@latest" in run and "@github/copilot@latest" in run, "health-latest-clis")
+need([n for n, j in d["jobs"].items() if (j.get("permissions") or {}).get("issues") == "write"] == ["report"], "health-only-report-writes-issues")
+need(d.get("concurrency") == "health" and "--paginate" in run, "health-one-issue")
+need("failure()" in str(d["jobs"]["report"].get("if")), "health-report-on-failure")
+
+d, on, run = load("workflows/cut-release.yml")
+need(set(on) == {"workflow_dispatch"}, "cut-trigger")
+need(d["jobs"]["cut"].get("if") == "github.ref == 'refs/heads/main'", "cut-main-only")
+need(d["jobs"]["cut"].get("permissions") == {"contents": "write", "actions": "write", "pull-requests": "read"}, "cut-permissions")
+need("bash scripts/cut-release.sh" in run, "cut-script")
+
+d, on, run = load("workflows/release.yml")
+need("workflow_dispatch" in on and on.get("push") == {"tags": ["v*"]}, "release-triggers")
+steps = d["jobs"]["release"]["steps"]
+need('[ "$GITHUB_REF_TYPE" = tag ]' in str(steps[1].get("run")), "release-tag-ref-first")
+publish = str(steps[-1].get("run"))
+need(-1 < publish.find("scripts/check-release-tag.sh") < publish.find("gh release create"), "release-tag-recheck")
+
+d = yaml.safe_load(pathlib.Path(".github/dependabot.yml").read_text())
+need([u["package-ecosystem"] for u in d["updates"]] == ["github-actions"], "dependabot")
+print(" ".join(errs))
+PY
+) && [ -z "$t92_out" ]; then
+  ok "T92 repository settings for both CLIs; setup, health, and release workflows keep their shape"
+else
+  bad "T92 daily use and cloud upkeep" "issues:$(printf '%s' "${t92_out:-python-failed}" | tail -3)"
+fi
+
+# Run the release scripts against a real local remote and a stub gh: every
+# refusal must leave no tag and start no release.
+t92_release() ( # prints failing case names
+  set -u
+  unset GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+  export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+  r="$1"; src=$PWD
+  mkdir -p "$r/bin" "$r/w/scripts" "$r/w/.claude-plugin"
+  cp scripts/cut-release.sh scripts/check-release-tag.sh scripts/check-release-version.sh "$r/w/scripts/"
+  cat > "$r/bin/gh" <<'GH'
+#!/usr/bin/env bash
+case "$*" in
+  "workflow run "*) echo "$*" >> "$STUB/dispatched" ;;
+  *"/releases"*)
+    [ ! -e "$STUB/api-down" ] || exit 1
+    # Someone merges another PR while the checks run.
+    [ ! -e "$STUB/main-moves" ] || git push -q origin "$(cat "$STUB/main-moves"):refs/heads/main"
+    [ ! -e "$STUB/released" ] || echo v1.2.3 ;;
+  *"/pulls"*) cat "$STUB/pulls" ;;
+  *"/actions/workflows/test.yml/runs"*) cat "$STUB/runs" ;;
+  *) echo "stub gh: unexpected $*" >&2; exit 9 ;;
+esac
+GH
+  chmod +x "$r/bin/gh"
+  export PATH="$r/bin:$PATH" STUB="$r" GITHUB_REPOSITORY=o/r
+  git init -q --bare "$r/origin.git"
+  cd "$r/w" && git init -q -b main . && git remote add origin "$r/origin.git"
+  echo '{"version":"1.2.3"}' > .claude-plugin/plugin.json
+  git add . && git commit -qm one && git push -q origin main
+  old=$(git rev-parse HEAD); git commit -q --allow-empty -m two && git push -q origin main
+  GITHUB_SHA=$(git rev-parse HEAD); export GITHUB_SHA
+  good() {
+    rm -f "$r/dispatched" "$r/released" "$r/api-down" "$r/main-moves"
+    git push -q origin :refs/tags/v1.2.3 2>/dev/null; git tag -d v1.2.3 >/dev/null 2>&1
+    echo '[{"merged_at":"2026-01-01T00:00:00Z","merge_commit_sha":"'"$GITHUB_SHA"'","base":{"ref":"main"}}]' > "$r/pulls"
+    echo '{"workflow_runs":[{"event":"push","head_branch":"main","head_sha":"'"$GITHUB_SHA"'","conclusion":"success"}]}' > "$r/runs"
+  }
+  tag_at() { git ls-remote origin refs/tags/v1.2.3 | cut -f1; }
+  refuses() { # label
+    bash scripts/cut-release.sh >"$r/log" 2>&1 && echo "$1:accepted"
+    [ ! -e "$r/dispatched" ] || echo "$1:dispatched"
+  }
+  good; bash scripts/cut-release.sh >"$r/log" 2>&1 || echo "good:$(tail -1 "$r/log")"
+  [ "$(tag_at)" = "$GITHUB_SHA" ] || echo good:no-tag
+  grep -q -- '--ref v1.2.3' "$r/dispatched" 2>/dev/null || echo good:no-dispatch
+  rm -f "$r/dispatched"; bash scripts/cut-release.sh >"$r/log" 2>&1 || echo "resume:refused"
+  [ -e "$r/dispatched" ] || echo resume:no-dispatch
+  touch "$r/released"; rm -f "$r/dispatched"; refuses already-released
+  good; touch "$r/api-down"; refuses release-lookup-fails
+  good; next=$(git commit-tree -p HEAD -m three 'HEAD^{tree}'); echo "$next" > "$r/main-moves"
+  refuses main-moves-during-checks; [ -z "$(tag_at)" ] || echo main-moves:tagged
+  git push -q -f origin "$GITHUB_SHA:refs/heads/main"
+  good; echo '[]' > "$r/pulls"; refuses direct-push; [ -z "$(tag_at)" ] || echo direct-push:tagged
+  good; sed -i.bak "s/$GITHUB_SHA/$old/" "$r/pulls"; refuses other-merge-commit
+  good; sed -i.bak 's/success/failure/' "$r/runs"; refuses red-tests
+  good; sed -i.bak 's/"push"/"pull_request"/' "$r/runs"; refuses pr-run-only
+  good; git push -q origin "$old:refs/tags/v1.2.3"; refuses tag-elsewhere
+  good; new=$GITHUB_SHA; GITHUB_SHA=$old; good; refuses stale-main; GITHUB_SHA=$new
+  good; git push -q origin "$GITHUB_SHA:refs/tags/v1.2.3"
+  bash scripts/check-release-tag.sh v1.2.3 "$GITHUB_SHA" >/dev/null 2>&1 || echo tag-check:lightweight
+  git push -q -f origin "$old:refs/tags/v1.2.3"
+  bash scripts/check-release-tag.sh v1.2.3 "$GITHUB_SHA" >/dev/null 2>&1 && echo tag-check:moved-accepted
+  git tag -a -m x -f v1.2.3 "$GITHUB_SHA" >/dev/null && git push -q -f origin refs/tags/v1.2.3
+  bash scripts/check-release-tag.sh v1.2.3 "$GITHUB_SHA" >/dev/null 2>&1 || echo tag-check:annotated
+  git push -q origin :refs/tags/v1.2.3; git push -q origin "$GITHUB_SHA:refs/heads/v1.2.3"
+  bash scripts/check-release-tag.sh v1.2.3 "$GITHUB_SHA" >/dev/null 2>&1 && echo tag-check:branch-accepted
+  cd "$src" || exit 1
+)
+# check-hosts.sh must fail when a CLI reports success but installs nothing
+# usable, even with a full marketplace clone in the same home.
+t92_hosts() ( # root, mode -> exit status of check-hosts.sh
+  mkdir -p "$1/bin"
+  cat > "$1/bin/claude" <<'STUB'
+#!/usr/bin/env bash
+cli=$(basename "$0"); dest="$HOME/.copilot/installed-plugins/feature-crew/feature-crew"
+case "$*" in
+  "plugin marketplace list") echo feature-crew ;;
+  "plugin marketplace add "*) mkdir -p "$HOME/marketplaces/feature-crew" && cp -R "$FC_SRC/skills" "$HOME/marketplaces/feature-crew/" ;;
+  "plugin install "*) mkdir -p "$dest"; [ "$FC_MODE" = empty ] || cp -R "$FC_SRC/skills" "$dest/" ;;
+  "plugin list --json")
+    on=true; [ "$FC_MODE" != disabled ] || on=false
+    if [ "$cli" = claude ]; then echo '[{"id":"feature-crew@feature-crew","enabled":'$on',"installPath":"'"$dest"'"}]'
+    else echo '[{"name":"feature-crew","marketplace":"feature-crew","enabled":'$on'}]'; fi ;;
+esac
+STUB
+  chmod +x "$1/bin/claude" && cp "$1/bin/claude" "$1/bin/copilot"
+  FC_SRC=$PWD FC_MODE=$2 PATH="$1/bin:$PATH" bash scripts/check-hosts.sh > "$1/log" 2>&1
+)
+t92_tmp=$(mktemp -d)
+CLEANUP_PATHS+=("$t92_tmp")
+case_err=""
+t92_hosts "$t92_tmp" good || case_err="$case_err good:$(grep -A1 FAIL "$t92_tmp/log" | head -2 | tr '\n' ' ')"
+for t92_mode in empty disabled; do
+  t92_hosts "$t92_tmp" "$t92_mode" && case_err="$case_err $t92_mode-accepted"
+  [ "$(grep -c '^FAIL' "$t92_tmp/log")" = 4 ] || case_err="$case_err $t92_mode-not-4-failures"
+done
+installer_result "T92 host check fails when either CLI's install, user-wide or per repository, is empty or disabled"
+t92_tmp=$(mktemp -d)
+CLEANUP_PATHS+=("$t92_tmp")
+t92_err=$(t92_release "$t92_tmp" 2>&1 | tr '\n' ' ')
+[ -z "$t92_err" ] && ok "T92 cut-release tags only a merged, green main head; a moved tag or same-named branch cannot publish" \
+                   || bad "T92 release scripts" "issues: $t92_err"
 
 echo
 if [ "$SKIP" -gt 0 ]; then

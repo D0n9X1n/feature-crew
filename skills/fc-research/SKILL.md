@@ -17,7 +17,7 @@ Append this suffix to every worker prompt in Phases 1, 2 and 3, including any re
 
 ## Phase 1 — search, parallel
 
-Decompose the topic into **distinct angles** first. Three agents on one query is three copies of one answer. Prefer `Explore` for direct search; it has no `Agent` tool. Where a search needs other tools, use a profile excluding `Agent` when available; the no-delegation suffix remains mandatory for every worker.
+Decompose the topic into **distinct angles** first. Three agents on one query is three copies of one answer. Prefer `Explore` for direct search; it has no `Agent` tool. Pick each search worker's model by *Cheaper workers* in `gates-and-dispatch.md`. Where a search needs other tools, use a profile excluding `Agent` when available; the no-delegation suffix remains mandatory for every worker.
 
 Typical angles:
 
@@ -71,10 +71,3 @@ Report any angle that returned nothing — a silent gap reads as coverage.
 - **Max 5 dispatches** per invocation, counting descendants at any depth, not just top-level calls. Track the total across searches, synthesis, validation and re-dispatches; pause for user approval before any expansion beyond five. If delegation occurs despite the worker rule, count it too and stop further expansion.
 - **Max 1 revise cycle.**
 - Phase 3 uses the canonical selector; if its gate is unsatisfied, say so instead of validating within one family.
-
-## Anti-patterns
-
-- Three search agents on the same query string.
-- Skipping Phase 3 because the synthesis looked convincing.
-- Synthesizing claims that appear in no source.
-- Recursive research-the-research past the cap.

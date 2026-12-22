@@ -2,6 +2,16 @@
 
 Loaded by `/fc-build-or-fix` for Standard and Complex, and by every flow before a dispatch, audit, or QA verdict; Just Do It never needs it. It is the canonical home of the cross-family selector.
 
+## Cheaper workers
+
+The one exception to the authoring default below. An explicit user choice wins, and a refusal, error, or limit follows *Dispatch rules*.
+
+- **Search helpers** only find and quote: send no `model` when the host documents a cheaper default for its search agent (Copilot `explore`); otherwise request the cheapest listed candidate able to read and cite (Claude Code's `Explore` inherits the session's model). If the price order is unknown, send none. The caller rechecks at the source every claim its decision rests on. Rerun an unusable result once at the authoring default; the rerun counts toward the caller's dispatch cap, and with no slot left the gap is reported.
+- **Developers**, Complex only: a cheaper candidate from the session vendor's own list is allowed only when the approved plan names the exact files, tests, and expected results, and the task touches no security, data, migration, public API, concurrency, or prompt text. The default author wrote the task, so its family joins the developer's recorded family in the author family set, and review stays with the reviewer it would have had. Never request a developer from the family that review would use; it would push review to a third, uncached family.
+- **Back up:** An ambiguity, a blocked task, an edit outside the named files, a weakened test, or any CRITICAL sends the next cycle to the default author, and every contributing model stays in the author set. Otherwise a fix cycle resumes the same developer instead of starting cold.
+
+Specs, plans, synthesis, panels, preview votes, and every review keep the default rules.
+
 ## Cross-family audit at hard gates
 
 **Canonical rule. Every other Feature-Crew doc points here instead of restating it.**
