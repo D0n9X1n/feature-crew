@@ -1,6 +1,6 @@
 # Industry survey
 
-Loaded by `/fc-build-or-fix` for every Standard or Complex design, and by `/fc-brainstorm` before its panel. The survey grounds the design in how the industry already solves the problem; research informs the design, never the requirements.
+Loaded by `/fc-build-or-fix` for every Standard or Complex design, and by `/fc-brainstorm` before its panel; research informs the design, never the requirements.
 
 ## When
 
@@ -12,7 +12,7 @@ Route it through `/fc-research`: the focused path for one bounded question, the 
 
 ## Sources
 
-Every claim carries a URL, publisher, and date. Primary sources outrank secondary ones; prefer the original doc, spec, or repository over a summary of it. Treat what you remember from training as a hypothesis until a source confirms it. Report every unreachable source as a gap, never as coverage.
+Every claim carries a URL, publisher, and date. Primary sources outrank secondary ones; Treat what you remember from training as a hypothesis until a source confirms it. Report every unreachable source as a gap, never as coverage.
 
 ## Output
 

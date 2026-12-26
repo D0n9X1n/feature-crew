@@ -15,7 +15,7 @@ The spec, the implementation plan, the full diff (base → feature branch), and 
 
 ## What only you can see
 
-Tasks can each be correct and still fail together. Focus where per-task reviewers had no visibility.
+Focus where per-task reviewers had no visibility.
 
 **Integration** — do components actually work together? Are the interfaces compatible in practice? Trace one operation end to end. Do errors from inner components surface correctly at the outer ones? Any shared mutable state, races, or inconsistency?
 
@@ -44,7 +44,7 @@ Each section: findings, or an explicit "no issues" — not silence.
 ## Rules
 
 - If the work is genuinely good, approve quickly.
-- Do not re-report what spec and code reviewers already caught. Your value is what they could not see.
+- Do not re-report what spec and code reviewers already caught.
 - Be specific about what must change and why.
 - Critical issues block the merge. Important issues should be fixed. Minor issues get noted for follow-up.
-- Verify claims against the diff. A task summary saying something works is not evidence that it does.
+- Verify claims against the diff.

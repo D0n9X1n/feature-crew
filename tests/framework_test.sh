@@ -75,13 +75,22 @@ fi
 # (framework-cap-override, 2026-10-24), then from 1251 to 1289 for the Ponytail
 # and Impeccable practices (framework-cap-override, 2026-11-09: the user
 # approved a large budget). It is the new total + 1: any growth needs another
-# override. v6.6.0 (#83-#85) shrank the total to 1286, so the ratchet tightens
-# to 1287.
+# override. v6.6.0 (#83-#85) shrank the total to 1286 and v6.12.0 to 1255, so
+# the ratchet tightens to 1256.
 total=$(framework_files | xargs wc -l | tail -1 | awk '{print $1}')
-if [ "${total:-99999}" -le 1500 ] && [ "${total:-99999}" -lt 1287 ]; then
-  ok "T2 framework total = ${total} (<=1500, and < 1287 baseline)"
+if [ "${total:-99999}" -le 1500 ] && [ "${total:-99999}" -lt 1256 ]; then
+  ok "T2 framework total = ${total} (<=1500, and < 1256 baseline)"
 else
-  bad "T2 framework total" "total=${total}; need <=1500 AND <1287 (baseline before this change)"
+  bad "T2 framework total" "total=${total}; need <=1500 AND <1256 (baseline before this change)"
+fi
+# Lines are long here, so words are capped too: v6.12.0 added its rules (#115 to
+# #135) by moving mechanics into scripts, without growing the text.
+words=$(framework_files | xargs cat | wc -w | tr -d ' ')
+gate_words=$(cat skills/fc-build-or-fix/reference/gates-and-dispatch.md skills/fc-build-or-fix/reference/gate-provenance.md | wc -w | tr -d ' ')
+if [ "${words:-99999}" -le 17822 ] && [ "${gate_words:-99999}" -lt 2780 ]; then
+  ok "T2 framework words = ${words} (<= 17822), gate references = ${gate_words} (< 2780)"
+else
+  bad "T2 framework words" "total=${words} (cap 17822), gate references=${gate_words} (must stay below 2780)"
 fi
 
 # ---------------------------------------------------------------- T3
@@ -376,7 +385,7 @@ echo "$rule" | grep -qi 'exempt'                   || t24_err="$t24_err exemptio
 # loose 'exemption' alternative here was satisfied by the rule itself and by
 # "Just Do It is exempt" -- neither of which is step 3 -- so stripping step 3's
 # clause left this green. Match the exact phrase step 3 uses.
-grep -qF 'one of the two exemptions' "$b" || t24_err="$t24_err flow-does-not-cite-exemption"
+grep -qF 'one of the exemptions in the audit rule' "$b" || t24_err="$t24_err flow-does-not-cite-exemption"
 [ -z "$t24_err" ] && ok "T24 audit rule handles family collision + names its exemptions" \
                   || bad "T24 audit rule has a logic hole" "issues:$t24_err"
 
@@ -1303,11 +1312,6 @@ for authoring_site in architect developer synthesis; do
   echo "$authoring_text" | grep -qE 'model: *(opus|sonnet|haiku|fable)' \
     && t55_err="$t55_err $authoring_site:hardcoded-authoring-alias"
 done
-complex_example=$(sed -n '/^## Worked example/,/^## /p' skills/fc-build-or-fix/reference/complex-track.md)
-echo "$complex_example" | grep -qE '^> .*fc-architect.*requested as the session family.s first candidate' \
-  || t55_err="$t55_err example-architect-changes-session-family"
-echo "$complex_example" | grep -qE '^> .*Developers requested as the session family.s first candidate' \
-  || t55_err="$t55_err example-developers-change-session-family"
 # Delegation can hide contributors from the dispatched agent's own record.
 # Keep these literal contract sentences scoped to their operative sections.
 # Removal mutations below must produce exactly their own diagnostic, not merely
@@ -1620,14 +1624,8 @@ t70_rules=(
   'research-synthesis-concise|research|^## Phase 2|^## |Surface disagreements between inputs rather than averaging them. Keep it concise.'
   'brainstorm-comparable-length|brainstorm|^## 2 — Panel$|^## |argue your stance. Keep it short enough to compare side by side.'
   'cost-line|gates|^## Cost telemetry$|^## |Standard and Complex append `Cost: <N> dispatches, ~<T> dispatch tokens, ~<M> min wall-clock, models: <recorded models>` to the PR description'
-  'cost-tokens-once-per-message-id|gates|^## Cost telemetry$|^## |Sum `.message.usage` tokens once per unique `.message.id` in each dispatch record'
-  'cost-unknown-usage|gates|^## Cost telemetry$|^## |write `?` for `<T>` when a record has no usage.'
-  'cost-recorded-models|gates|^## Cost telemetry$|^## |Name the models those records show, not the requested aliases.'
   'complex-cost-pointer|complex|^## Flow$|^## |Append the `Cost:` line defined in `/fc-build-or-fix` to the PR description.'
   'research-cost-line|research|^## Output$|^## |Cost: <N> dispatches, ~<T> dispatch tokens, ~<M> min wall-clock, models: <recorded models>'
-  'complex-example-family-note|complex|^## Worked example$|^## |Families A and B stand for whatever the candidate list holds; the records decide the families.'
-  'complex-example-failover|complex|^## Worked example$|^## |hits a rate limit, so the next candidate outside family A reviews it and the substitution is recorded'
-  'complex-example-cost|complex|^## Worked example$|^## |`Cost: 18 dispatches, ~30M dispatch tokens, ~3h wall-clock, models: <family A> + <family B> (recorded)`'
   'meta-cap-every-skill|meta|^## Numeric caps$|^## |not a named list, so a new skill cannot add orchestration text outside the cap.'
   'grill-user-owned-scope|grill|^# fc-grill-me$|^## |Interview the user about each user-owned decision this work depends on until you reach a shared understanding.'
   'lead-approve-quickly|lead|^## Rules$|^## |- If the work is genuinely good, approve quickly.'
@@ -1923,15 +1921,13 @@ PY
 fi
 
 # ---------------------------------------------------------------- T64
-# fc-ship (#39) finishes a PR with no polling loop: the main agent watches CI
-# in the background, reads real states when the watch exits, and merges only a
-# head that contains the base tip. T9 and T13 are replayed on scratch copies so
+# fc-ship (#39) finishes a PR: the main agent watches CI in the background with
+# one tested watcher (v6.12.0; its outcomes are T93), reads the outcome when the
+# watch exits, and merges only a head that contains the base tip. T9 and T13 are replayed on scratch copies so
 # fc-ship cannot slip past either. As in T55, every section-scoped literal has
 # a removal mutation that must trip exactly its own label. The behavior half
-# runs the documented commands against a gh stand-in with gh 2.101.0's
-# observable contract (a CANCELLED check exits 0, --fail-fast stops at the first
-# failure, no checks is an error) and a scratch origin, so dropping a flag or
-# the eligibility check fails here.
+# runs the documented merge commands against a gh stand-in and a scratch origin,
+# so dropping a flag or the eligibility check fails here.
 t64_root=$(mktemp -d)
 CLEANUP_PATHS+=("$t64_root")
 mkdir -p "$t64_root/bin" "$t64_root/home"
@@ -1961,42 +1957,40 @@ t64_words=(zero one two three four five six seven eight nine ten eleven twelve)
 t64_count_word=${t64_words[${#SKILL_NAMES[@]}]:-${#SKILL_NAMES[@]}}
 t64_labels=(
   auth-separate auth-one-question
-  watch-record-head watch-main-agent-background watch-required-fallback
-  outcome-read-real-states outcome-read-commands outcome-report-each outcome-rearm-once outcome-no-loops
+  watch-record-head watch-main-agent-background watch-default-trigger watch-limits
+  outcome-read outcome-retry-limit
   failure-log-evidence failure-callback-route failure-resume-new-head
-  merge-reverify merge-base-tip merge-push-feature-only merge-rebase-rerun merge-conflict-rereview merge-pinned-squash
+  merge-reverify merge-base-tip merge-push-feature-only merge-rebase-rerun merge-conflict-rereview merge-pinned
   merge-confirm-tree merge-mismatch-stops
   release-only-approved release-tag-last-watch
   cleanup-mandatory cleanup-handoff
   build-or-fix-hands-off readme-direct-command readme-skill-count banner-sh banner-ps1
 )
-t64_sections=(auth auth watch watch watch outcome outcome outcome outcome outcome
+t64_sections=(auth auth watch watch watch watch outcome outcome
   failure failure failure merge merge merge merge merge merge merge merge release release
   cleanup cleanup standard commands layout sh ps1)
 t64_rules=(
   'Commit, push, PR, merge, and tag/publish are separate authorizations; none implies another.'
   'Ask for every missing approval in one question up front, then do only what is approved.'
   'After each push, record the head SHA.'
-  'The main agent itself — never a subagent, because a background task notifies whoever started it — starts one background watch on the recorded head, `gh pr checks <pr> --watch --fail-fast --required --interval 30`, and keeps working meanwhile.'
-  'When gh reports no required checks, watch all checks instead: drop `--required` here and when reading states.'
-  'When the watch exits, read the actual check states and the PR head; the exit code cannot tell success from cancellation, and the watch follows the latest PR commit.'
-  'Run `gh pr checks <pr> --required --json name,state,bucket,link` and `gh pr view <pr> --json headRefOid,state,mergeCommit`.'
-  'Report each outcome: failure (immediately, via `--fail-fast`), success, cancelled, action-required, timed out, no checks, API error, head changed, PR closed or merged.'
-  'A watcher error or time limit re-arms once, then reports.'
-  'No loops.'
+  'The main agent itself — never a subagent, because a background task notifies whoever started it — starts one background watch on the recorded head, `bash <scripts>/ci-watch.sh --pr <pr> --head <sha> --expect <file>`, and keeps working meanwhile.'
+  'write `<file>:<event>` for a trigger other than `pull_request`, or use `--expect none`.'
+  'The watch waits through network errors and reruns only jobs that never got a runner, for 8 hours.'
+  'Read the `outcome:`, `check:`, and `next:` lines.'
+  'For `retry-limit`, pass on the command that continues without this session.'
   'Fetch `gh run view <id> --log-failed`, taking the run id from the failed check link.'
   'Return head, run, and log evidence to the calling flow, which routes it to `/fc-debug` and fixes under its own gates; invoked directly, fc-ship routes it itself.'
-  'Shipping resumes only on a new, verified head.'
+  'After a fix, shipping resumes only on a new, verified head.'
   'Right before the irreversible step, re-verify head, gates, and approval.'
   'Run `git fetch origin <base>` and require the PR head to contain the current base tip: `git merge-base --is-ancestor origin/<base> <head>`.'
   'If the base advanced: rebase and push only the feature branch with `git push --force-with-lease=<branch>:<old-head> origin <branch>` (fc-ship never pushes the base)'
   'rerun the full suite and CI on the new head, and compare with `git range-diff origin/<base> <old-head> <head>`.'
   'Parts changed by conflict resolution get a cross-family re-review (selector in `/fc-build-or-fix`).'
-  'Then run `gh pr merge <pr> --squash --match-head-commit <sha>` with no bypass (`--admin`, `--auto`) and no `--delete-branch`.'
-  'Confirm the merge through PR metadata (`state` is `MERGED`), fetch the base, and verify the merged tree equals the head tree: `git diff --quiet <head> <merge-commit>`.'
+  'Then run `gh pr merge <pr> <method> --match-head-commit <sha>` with no bypass (`--admin`, `--auto`) and no `--delete-branch`.'
+  'Confirm the merge through PR metadata (`gh pr view <pr> --json state,mergeCommit`; `state` is `MERGED`), fetch the base, and verify the merged tree equals the head tree: `git diff --quiet <head> <merge-commit>`.'
   'If it still differs: stop and report; the goal is unfinished, so do not clean up.'
   'Release only when approved:'
-  'tag the verified base commit, push the tag last, watch the release run in the background (`gh run watch <id> --exit-status`), and verify the published body.'
+  'tag the verified base commit, push the tag last, watch the release run in the background (`bash <scripts>/ci-watch.sh --ref <tag> --head <merge-commit> --expect <file>`), and verify the published body.'
   'Cleanup is mandatory when shipping ends.'
   'Once the goal is achieved, finish with `/fc-clean`; until then, keep the receipts.'
   '9. Commit only when authorized; use a feature branch, then continue with `/fc-ship`.'
@@ -2009,12 +2003,12 @@ t64_contract() { # fc-ship, build-or-fix, wiki Usage and Development-and-Release
   local auth watch outcome failure merge release clean standard commands layout sh ps1
   local i section="" errors=""
   auth=$(printf '%s\n' "$1" | sed -n '/^## 1 — Authorize/,/^## /p')
-  watch=$(printf '%s\n' "$1" | sed -n '/^## 2 — Watch CI asynchronously/,/^## /p')
-  outcome=$(printf '%s\n' "$1" | sed -n '/^## 3 — Read the outcome/,/^## /p')
-  failure=$(printf '%s\n' "$1" | sed -n '/^## 4 — Failure/,/^## /p')
-  merge=$(printf '%s\n' "$1" | sed -n '/^## 5 — Merge/,/^## /p')
-  release=$(printf '%s\n' "$1" | sed -n '/^## 6 — Release/,/^## /p')
-  clean=$(printf '%s\n' "$1" | sed -n '/^## 7 — Clean up/,/^## /p')
+  watch=$(printf '%s\n' "$1" | sed -n '/^## 3 — Watch CI/,/^## /p')
+  outcome=$(printf '%s\n' "$1" | sed -n '/^## 4 — Read the outcome/,/^## /p')
+  failure=$(printf '%s\n' "$1" | sed -n '/^## 5 — Failure/,/^## /p')
+  merge=$(printf '%s\n' "$1" | sed -n '/^## 6 — Merge/,/^## /p')
+  release=$(printf '%s\n' "$1" | sed -n '/^## 7 — Release/,/^## /p')
+  clean=$(printf '%s\n' "$1" | sed -n '/^## 8 — Clean up/,/^## /p')
   standard=$(printf '%s\n' "$2" | sed -n '/^### Standard/,/^### /p')
   commands=$(printf '%s\n' "$3" | sed -n '/^## Describe the need/,/^## /p')
   layout=$(printf '%s\n' "$3" | sed -n '/^## Layout/,/^## /p')
@@ -2069,96 +2063,20 @@ fi
 [ -z "$t64_contract_out" ] && ok "T64 static contract alarm: fc-ship async CI callback, verified merge, gated release, mandatory cleanup" \
                            || bad "T64 fc-ship section contract" "missing:$t64_contract_out"
 
-# Behavior: a gh stand-in that keeps gh 2.101.0's observable contract.
+# Behavior: a gh stand-in for the merge path; the watcher's outcomes are T93.
 cat > "$t64_root/bin/gh" <<'STUB'
 #!/usr/bin/env bash
-# gh stand-in for T64; scenario files live in $T64_CASE. A checks row is
-# name|required|state,state,...|link: the comma list is the poll sequence and
-# its last state repeats. A watch advances polls until nothing is pending, or
-# until a failure under --fail-fast; a later read sees that same poll.
+# gh stand-in for T64; scenario files live in $T64_CASE.
 set -u
 c="${T64_CASE:?}"
 die() { printf '%s\n' "$1" >&2; exit "${2:-1}"; }
-sorted() { printf '%s\n' "${1//,/ }" | tr ' ' '\n' | LC_ALL=C sort | tr '\n' ' '; }
 pr_head() { git --git-dir="$c/origin.git" rev-parse refs/heads/feature; }
-snapshot() { # required-only (0/1), poll index
-  local name req states link state bucket list idx
-  rows=(); kept=0; failed=0; pending=0; total=0
-  while IFS='|' read -r name req states link; do
-    [ -n "$name" ] || continue
-    total=$((total + 1))
-    if [ "$1" = 1 ] && [ "$req" != yes ]; then continue; fi
-    IFS=',' read -r -a list <<< "$states"
-    idx=$2; [ "$idx" -lt "${#list[@]}" ] || idx=$((${#list[@]} - 1))
-    state=${list[$idx]}
-    case "$state" in
-      SUCCESS) bucket=pass ;;
-      SKIPPED|NEUTRAL) bucket=skipping ;;
-      ERROR|FAILURE|TIMED_OUT|ACTION_REQUIRED) bucket=fail; failed=$((failed + 1)) ;;
-      CANCELLED) bucket=cancel ;;
-      *) bucket=pending; pending=$((pending + 1)) ;;
-    esac
-    rows[$kept]="$name|$state|$bucket|$link"; kept=$((kept + 1))
-  done < "$c/checks"
-  [ "$total" -gt 0 ] || die "no checks reported on the 'feature' branch"
-  [ "$kept" -gt 0 ] || die "no required checks reported on the 'feature' branch"
-}
-checks() {
-  local pr="" watch=0 failfast=0 required=0 interval="" json="" poll f v obj out="" i
-  local name state bucket link
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      --watch) watch=1 ;;
-      --fail-fast) failfast=1 ;;
-      --required) required=1 ;;
-      --interval|-i) interval="${2-}"; shift ;;
-      --json) json="${2-}"; shift ;;
-      -*) die "unknown flag: $1" ;;
-      *) pr="$1" ;;
-    esac
-    shift
-  done
-  [ "$pr" = 7 ] || die "no pull requests found for branch \"$pr\""
-  if [ -n "$json" ] && [ "$watch" = 1 ]; then die 'cannot use `--watch` with `--json` flag'; fi
-  if [ "$failfast" = 1 ] && [ "$watch" = 0 ]; then die 'cannot use `--fail-fast` flag without `--watch` flag'; fi
-  if [ -n "$interval" ] && [ "$watch" = 0 ]; then die 'cannot use `--interval` flag without `--watch` flag'; fi
-  case "$interval" in *[!0-9]*) die "invalid argument \"$interval\" for \"-i, --interval\" flag" ;; esac
-  for f in ${json//,/ }; do
-    case "$f" in bucket|link|name|state) ;; *) die "Unknown JSON field: \"$f\"" ;; esac
-  done
-  if [ "$watch" = 1 ] && [ -s "$c/watch-errors" ] && [ "$(cat "$c/watch-errors")" -gt 0 ]; then
-    echo $(( $(cat "$c/watch-errors") - 1 )) > "$c/watch-errors"
-    die 'HTTP 502: Bad Gateway (https://api.github.com/graphql)'
-  fi
-  poll=$(cat "$c/poll")
-  snapshot "$required" "$poll"
-  while [ "$watch" = 1 ] && [ "$pending" -gt 0 ]; do
-    if [ "$failfast" = 1 ] && [ "$failed" -gt 0 ]; then break; fi
-    poll=$((poll + 1))
-    [ "$poll" -le 20 ] || die 'stand-in: checks never settled' 124
-    snapshot "$required" "$poll"
-  done
-  echo "$poll" > "$c/poll"
-  for ((i=0; i<kept; i++)); do
-    IFS='|' read -r name state bucket link <<< "${rows[$i]}"
-    if [ -z "$json" ]; then printf '%s\t%s\t%s\n' "$name" "$bucket" "$link"; continue; fi
-    obj=""
-    for f in $(sorted "$json"); do
-      case "$f" in bucket) v=$bucket ;; link) v=$link ;; name) v=$name ;; state) v=$state ;; esac
-      obj="$obj${obj:+,}\"$f\":\"$v\""
-    done
-    out="$out${out:+,}{$obj}"
-  done
-  if [ -n "$json" ]; then printf '[%s]\n' "$out"; exit 0; fi
-  if [ "$failed" -gt 0 ]; then exit 1; fi
-  if [ "$pending" -gt 0 ]; then exit 8; fi
-  exit 0
-}
 view() {
   local pr="" json="" f out="" merged=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --json) json="${2-}"; shift ;;
+      --jq) [ "$json ${2-}" = 'body .body' ] || die 'stand-in: only the body is filtered'; cat "$c/body"; exit 0 ;;
       -*) die "unknown flag: $1" ;;
       *) pr="$1" ;;
     esac
@@ -2167,9 +2085,8 @@ view() {
   [ "$pr" = 7 ] || die "no pull requests found for branch \"$pr\""
   [ -n "$json" ] || die 'stand-in: only --json output is modeled'
   [ -f "$c/merge-oid" ] && merged=$(cat "$c/merge-oid")
-  for f in $(sorted "$json"); do
+  for f in ${json//,/ }; do
     case "$f" in
-      headRefOid) out="$out${out:+,}\"headRefOid\":\"$(pr_head)\"" ;;
       state) out="$out${out:+,}\"state\":\"$(cat "$c/pr-state")\"" ;;
       mergeCommit)
         if [ -n "$merged" ]; then out="$out${out:+,}\"mergeCommit\":{\"oid\":\"$merged\"}"
@@ -2180,10 +2097,10 @@ view() {
   printf '{%s}\n' "$out"
 }
 merge() {
-  local pr="" squash=0 match="" base tree commit out
+  local pr="" method="" match="" base head tree commit out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --squash|-s) squash=1 ;;
+      --squash|--merge) method=$1 ;;
       --match-head-commit) match="${2-}"; shift ;;
       --admin|--auto|--delete-branch|-d) printf '%s\n' "$1" >> "$c/bypass" ;;
       -*) die "unknown flag: $1" ;;
@@ -2192,41 +2109,27 @@ merge() {
     shift
   done
   [ "$pr" = 7 ] || die "no pull requests found for branch \"$pr\""
-  [ "$squash" = 1 ] || die '--merge, --rebase, or --squash required when not running interactively'
+  [ -n "$method" ] || die '--merge, --rebase, or --squash required when not running interactively'
   [ "$(cat "$c/pr-state")" = OPEN ] || die 'Pull request #7 is not open'
-  if [ -n "$match" ] && [ "$match" != "$(pr_head)" ]; then
+  head=$(pr_head)
+  if [ -n "$match" ] && [ "$match" != "$head" ]; then
     die 'GraphQL: Head branch was modified. Review and try the merge again. (mergePullRequest)'
   fi
   base=$(git --git-dir="$c/origin.git" rev-parse refs/heads/main) || die 'stand-in: no base'
-  out=$(git --git-dir="$c/origin.git" merge-tree --write-tree "$base" "$(pr_head)") \
+  out=$(git --git-dir="$c/origin.git" merge-tree --write-tree "$base" "$head") \
     || die 'Pull request #7 is not mergeable: the merge commit cannot be cleanly created.'
   read -r tree <<< "$out"
-  commit=$(git --git-dir="$c/origin.git" commit-tree "$tree" -p "$base" -m 'feature (#7)') \
-    || die 'stand-in: commit failed'
+  if [ "$method" = --merge ]; then set -- -p "$base" -p "$head"; else set -- -p "$base"; fi
+  commit=$(git --git-dir="$c/origin.git" commit-tree "$tree" "$@" -m 'feature (#7)') || die 'stand-in: commit failed'
   git --git-dir="$c/origin.git" update-ref refs/heads/main "$commit" "$base" || die 'stand-in: update-ref failed'
-  echo MERGED > "$c/pr-state"
-  echo "$commit" > "$c/merge-oid"
-  printf 'Squashed and merged pull request #7\n'
-}
-run_view() {
-  local id="" logfailed=0
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      --log-failed) logfailed=1 ;;
-      -*) die "unknown flag: $1" ;;
-      *) id="$1" ;;
-    esac
-    shift
-  done
-  [ "$logfailed" = 1 ] || die 'stand-in: only --log-failed is modeled'
-  [ -f "$c/run-$id.log" ] || die 'failed to get run: HTTP 404: Not Found'
-  cat "$c/run-$id.log"
+  echo MERGED > "$c/pr-state"; echo "$commit" > "$c/merge-oid"; cp "$c/body" "$c/body-at-merge"
 }
 case "${1-} ${2-}" in
-  'pr checks') shift 2; checks "$@" ;;
   'pr view') shift 2; view "$@" ;;
+  'pr edit') [ "${3-} ${4-} ${5-}" = '7 --body-file -' ] || die 'stand-in: only --body-file - is modeled'
+    cat > "$c/body.new" && mv "$c/body.new" "$c/body" ;;
   'pr merge') shift 2; merge "$@" ;;
-  'run view') shift 2; run_view "$@" ;;
+  'run view') [ "${4-}" = --log-failed ] && [ -f "$c/run-$3.log" ] || die 'failed to get run: HTTP 404: Not Found'; cat "$c/run-$3.log" ;;
   *) die "stand-in: unsupported gh ${*}" ;;
 esac
 STUB
@@ -2240,59 +2143,63 @@ t64_env=(-u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR -u GIT_
 t64_git() { env "${t64_env[@]}" git "$@" 2>> "$t64_case/setup.log"; }
 t64_fill() { # command template -> this scenario's values
   local c="$1"
+  c=${c//'<scripts>'/scripts}; c=${c//'<session record>'/no-record}; c=${c//'<method>'/$t64_method}
   c=${c//'<pr>'/7}; c=${c//'<base>'/main}; c=${c//'<old-head>'/$t64_old}
   c=${c//'<head>'/$t64_head}; c=${c//'<sha>'/$t64_sha}
   c=${c//'<merge-commit>'/$t64_mergeoid}; c=${c//'<id>'/$t64_id}; c=${c//'<branch>'/feature}
   printf '%s\n' "$c"
 }
-t64_run() { # command template; run in the work clone with the stand-in first on PATH
-  local cmd words
-  cmd=$(t64_fill "$1")
+t64_run() { # step label, wanted exit code, command template; runs in the work clone, stand-in first on PATH
+  local cmd words rc=0
+  cmd=$(t64_fill "$3")
   set -f; words=($cmd); set +f
   ( cd "$t64_case/work" \
     && env "${t64_env[@]}" T64_CASE="$t64_case" PATH="$t64_root/bin:$PATH" "${words[@]}" ) \
-    > "$t64_case/out" 2> "$t64_case/err"
-  t64_rc=$?
+    > "$t64_case/out" 2> "$t64_case/err" || rc=$?
   t64_stdout=$(cat "$t64_case/out"); t64_stderr=$(cat "$t64_case/err")
+  [ "$rc" = "$2" ] || case_err="$case_err $1:exit-$rc(want-$2)"
 }
-t64_setup() { # scenario name, checks table; origin has main plus PR #7 on feature
-  t64_case="$t64_root/$1"; case_err=""
+t64_commit() { # clone, file; one commit named after the file
+  printf '%s\n' "$2" > "$1/$2.txt" && t64_git -C "$1" add "$2.txt" && t64_git -C "$1" commit -q -m "$2"
+}
+t64_setup() { # scenario name; origin has main plus PR #7 on feature
+  t64_case="$t64_root/$1"; case_err=""; t64_method=--squash
   mkdir -p "$t64_case"
-  printf '%s\n' "$2" > "$t64_case/checks"
-  echo OPEN > "$t64_case/pr-state"; echo 0 > "$t64_case/poll"
+  echo OPEN > "$t64_case/pr-state"; printf 'What it does.\n\nCloses #1\n' > "$t64_case/body"
   t64_git init -q --bare -b main "$t64_case/origin.git" \
     && t64_git init -q -b main "$t64_case/work" \
-    && printf 'base\n' > "$t64_case/work/base.txt" \
-    && t64_git -C "$t64_case/work" add base.txt \
-    && t64_git -C "$t64_case/work" commit -q -m base \
+    && t64_commit "$t64_case/work" base \
     && t64_git -C "$t64_case/work" remote add origin "$t64_case/origin.git" \
     && t64_git -C "$t64_case/work" push -q origin main \
     && t64_git -C "$t64_case/work" switch -q -c feature \
-    && printf 'feature\n' > "$t64_case/work/feature.txt" \
-    && t64_git -C "$t64_case/work" add feature.txt \
-    && t64_git -C "$t64_case/work" commit -q -m feature \
+    && t64_commit "$t64_case/work" feature \
     && t64_git -C "$t64_case/work" push -q origin feature \
+    && ln -s "$PWD/scripts" "$t64_case/work/scripts" && echo /scripts >> "$t64_case/work/.git/info/exclude" \
     || { case_err="setup-failed:$(tail -n 1 "$t64_case/setup.log" 2>/dev/null)"; return 1; }
-  t64_sha=$(t64_git -C "$t64_case/work" rev-parse HEAD)
-  t64_head=$t64_sha; t64_old=$t64_sha; t64_mergeoid=""; t64_id=""
+  t64_head=$(t64_git -C "$t64_case/work" rev-parse HEAD); t64_sha=$t64_head; t64_old=$t64_head; t64_mergeoid=""; t64_id=""
 }
-t64_expect() { # step label, wanted exit code
-  [ "$t64_rc" = "$2" ] || case_err="$case_err $1:exit-$t64_rc(want-$2)"
-}
-t64_bucket() { # check name -> bucket in the last JSON read
-  printf '%s\n' "$t64_stdout" | grep -o '{[^}]*}' | grep -F "\"name\":\"$1\"" \
-    | sed -n 's/.*"bucket":"\([^"]*\)".*/\1/p'
+t64_advance() { # somebody else moves the base
+  t64_git clone -q "$t64_case/origin.git" "$t64_case/other" && t64_commit "$t64_case/other" base2 \
+    && t64_git -C "$t64_case/other" push -q origin main || case_err="$case_err base-advance-failed"
 }
 t64_field() { # key -> string value in the last JSON view
   printf '%s\n' "$t64_stdout" | sed -n "s/.*\"$1\":\"\\([^\"]*\\)\".*/\\1/p"
+}
+t64_deliver() { # the documented steps from a ready head to a verified merge
+  t64_run eligible 0 "$t64_cmd_eligible"
+  t64_run merge 0 "$t64_cmd_merge"
+  t64_run view 0 "$t64_cmd_view"
+  [ "$(t64_field state)" = MERGED ] || case_err="$case_err not-merged"
+  t64_mergeoid=$(t64_field oid)
+  t64_run refetch 0 "$t64_cmd_fetch"
+  t64_run tree-equal 0 "$t64_cmd_tree"
+  [ ! -s "$t64_case/bypass" ] || case_err="$case_err bypass:$(tr '\n' ' ' < "$t64_case/bypass")"
 }
 t64_span() { # command prefix, required fragment -> first documented span
   grep -o '`[^`]*`' "$t64_ship" 2>/dev/null | tr -d '`' \
     | awk -v p="$1" -v s="$2" 'index($0, p) == 1 && index($0, s) { print; exit }'
 }
-t64_cmd_watch=$(t64_span 'gh pr checks <pr> ' '--watch')
-t64_cmd_read=$(t64_span 'gh pr checks <pr> ' '--json')
-t64_cmd_view=$(t64_span 'gh pr view <pr> ' '--json')
+t64_cmd_view=$(t64_span 'gh pr view <pr> ' 'state,mergeCommit')
 t64_cmd_log=$(t64_span 'gh run view ' '--log-failed')
 t64_cmd_fetch=$(t64_span 'git fetch ' 'origin')
 t64_cmd_eligible=$(t64_span 'git merge-base ' '--is-ancestor')
@@ -2300,154 +2207,92 @@ t64_cmd_rangediff=$(t64_span 'git range-diff ' 'origin/')
 t64_cmd_merge=$(t64_span 'gh pr merge <pr> ' '--match-head-commit')
 t64_cmd_tree=$(t64_span 'git diff ' '--quiet')
 t64_cmd_push=$(t64_span 'git push ' '--force-with-lease=')
-t64_cmd_watch_all=${t64_cmd_watch/ --required/}
-t64_cmd_read_all=${t64_cmd_read/ --required/}
+t64_cmd_update=$(t64_span 'git merge origin/' '<base>')
+t64_cmd_cost=$(t64_span 'bash <scripts>/cost-report.sh ' '--pr')
 t64_missing=""
-for t64_v in watch read view log fetch eligible push rangediff merge tree; do
+for t64_v in view log fetch eligible push rangediff merge tree update cost; do
   t64_n="t64_cmd_$t64_v"
   [ -n "${!t64_n}" ] || t64_missing="$t64_missing $t64_v"
 done
 if [ -n "$t64_missing" ]; then
   bad "T64 behavior: documented fc-ship commands" "undocumented:$t64_missing"
 else
-  # Failure: --fail-fast returns at the first failed check while another is
-  # still pending; the run id in its link fetches the failed log as evidence.
-  if t64_setup failure $'build|yes|FAILURE|https://github.com/o/r/actions/runs/101/job/1\ntest|yes|IN_PROGRESS,SUCCESS|https://github.com/o/r/actions/runs/102/job/2'; then
+  if t64_setup failure; then
     printf '%s\n' 'build  Run tests  ##[error] expected 3 checks, got 2' > "$t64_case/run-101.log"
-    t64_run "$t64_cmd_watch"; t64_expect watch 1
-    t64_run "$t64_cmd_read"; t64_expect read 0
-    [ "$(t64_bucket build)" = fail ] || case_err="$case_err build-not-fail"
-    [ "$(t64_bucket test)" = pending ] || case_err="$case_err watch-waited-past-first-failure"
-    t64_id=$(printf '%s\n' "$t64_stdout" | grep -o '{[^}]*"bucket":"fail"[^}]*}' \
-      | sed -n 's|.*/actions/runs/\([0-9]*\)/.*|\1|p')
-    t64_run "$t64_cmd_view"; t64_expect view 0
-    [ "$(t64_field headRefOid)" = "$t64_sha" ] || case_err="$case_err head-moved"
-    t64_run "$t64_cmd_log"; t64_expect log 0
+    t64_id=101; t64_run log 0 "$t64_cmd_log"
     case "$t64_stdout" in *'expected 3 checks, got 2'*) ;; *) case_err="$case_err no-failed-log-evidence" ;; esac
   fi
-  installer_result "T64 behavior: failure exits fast with the failed run log as evidence"
+  installer_result "T64 behavior: the failed run's log is the evidence"
 
-  # Cancellation: gh exits 0 for a cancelled check, so only the read states
-  # can report it.
-  if t64_setup cancelled 'build|yes|IN_PROGRESS,CANCELLED|https://github.com/o/r/actions/runs/201/job/1'; then
-    t64_run "$t64_cmd_watch"; t64_expect watch 0
-    t64_run "$t64_cmd_read"; t64_expect read 0
-    [ "$(t64_bucket build)" = cancel ] || case_err="$case_err cancel-not-read"
-    t64_run "$t64_cmd_view"; t64_expect view 0
-    [ "$(t64_field headRefOid)" = "$t64_sha" ] || case_err="$case_err head-moved"
-  fi
-  installer_result "T64 behavior: cancellation exits 0, so only the read states report it"
-
-  # Success: --required keeps a failing optional check out of the watch and
-  # the read, and the head is still the recorded one.
-  if t64_setup success $'build|yes|IN_PROGRESS,SUCCESS|https://github.com/o/r/actions/runs/301/job/1\nlint|no|FAILURE|https://github.com/o/r/actions/runs/302/job/2'; then
-    t64_run "$t64_cmd_watch"; t64_expect watch 0
-    t64_run "$t64_cmd_read"; t64_expect read 0
-    [ "$(t64_bucket build)" = pass ] || case_err="$case_err build-not-pass"
-    [ -z "$(t64_bucket lint)" ] || case_err="$case_err optional-check-read"
-    t64_run "$t64_cmd_view"; t64_expect view 0
-    [ "$(t64_field headRefOid)" = "$t64_sha" ] || case_err="$case_err head-moved"
-    [ "$(t64_field state)" = OPEN ] || case_err="$case_err pr-not-open"
-  fi
-  installer_result "T64 behavior: success on required checks at the recorded head"
-
-  # No checks: with no required checks gh errors and the documented fallback
-  # (drop --required) watches all checks; with none at all both report it.
-  if t64_setup no-checks 'lint|no|SUCCESS|https://github.com/o/r/actions/runs/401/job/1'; then
-    t64_run "$t64_cmd_watch"; t64_expect watch-required 1
-    case "$t64_stderr" in *'no required checks reported'*) ;; *) case_err="$case_err no-required-not-reported" ;; esac
-    t64_run "$t64_cmd_watch_all"; t64_expect watch-all 0
-    t64_run "$t64_cmd_read_all"; t64_expect read-all 0
-    [ "$(t64_bucket lint)" = pass ] || case_err="$case_err fallback-not-read"
-    : > "$t64_case/checks"
-    t64_run "$t64_cmd_watch_all"; t64_expect watch-none 1
-    case "$t64_stderr" in *'no checks reported'*) ;; *) case_err="$case_err no-checks-not-reported" ;; esac
-    t64_run "$t64_cmd_read_all"; t64_expect read-none 1
-  fi
-  installer_result "T64 behavior: no required checks falls back to all checks; none at all is reported"
-
-  # Head changed: the watch follows the latest PR commit, so only the head
-  # comparison notices, and --match-head-commit refuses the stale SHA.
-  if t64_setup head-changed 'build|yes|SUCCESS|https://github.com/o/r/actions/runs/501/job/1'; then
-    printf 'more\n' >> "$t64_case/work/feature.txt"
-    t64_git -C "$t64_case/work" commit -q -am concurrent \
-      && t64_git -C "$t64_case/work" push -q origin feature \
-      || case_err="$case_err concurrent-push-failed"
-    t64_run "$t64_cmd_watch"; t64_expect watch 0
-    t64_run "$t64_cmd_view"; t64_expect view 0
-    [ "$(t64_field headRefOid)" != "$t64_sha" ] || case_err="$case_err head-change-missed"
-    t64_run "$t64_cmd_merge"; t64_expect merge 1
+  # Head changed after the watch: --match-head-commit refuses the stale SHA.
+  if t64_setup head-changed; then
+    t64_commit "$t64_case/work" concurrent && t64_git -C "$t64_case/work" push -q origin feature || case_err="$case_err concurrent-push-failed"
+    t64_run merge 1 "$t64_cmd_merge"
     case "$t64_stderr" in *'Head branch was modified'*) ;; *) case_err="$case_err stale-head-merge-not-refused" ;; esac
-    t64_run "$t64_cmd_view"
+    t64_run view 0 "$t64_cmd_view"
     [ "$(t64_field state)" = OPEN ] || case_err="$case_err stale-head-merged"
   fi
-  installer_result "T64 behavior: a moved head is detected and the pinned merge refuses it"
+  installer_result "T64 behavior: the pinned merge refuses a moved head"
 
-  # Watcher error: an API failure exits 1 like a CI failure, but the read
-  # shows no verdict; one re-arm settles it.
-  if t64_setup watcher-error 'build|yes|IN_PROGRESS,SUCCESS|https://github.com/o/r/actions/runs/601/job/1'; then
-    echo 1 > "$t64_case/watch-errors"
-    t64_run "$t64_cmd_watch"; t64_expect watch 1
-    case "$t64_stderr" in *'HTTP 502'*) ;; *) case_err="$case_err watcher-error-hidden" ;; esac
-    t64_run "$t64_cmd_read"; t64_expect read 0
-    [ "$(t64_bucket build)" = pending ] || case_err="$case_err watcher-error-read-as-verdict"
-    t64_run "$t64_cmd_watch"; t64_expect rearm 0
-    t64_run "$t64_cmd_read"; t64_expect reread 0
-    [ "$(t64_bucket build)" = pass ] || case_err="$case_err rearm-did-not-settle"
-  fi
-  installer_result "T64 behavior: a watcher error is not a verdict; one re-arm settles it"
-
-  # Base advance: the head no longer contains the base tip, so the merge is
-  # refused until a rebase; the rebased head merges and the trees match.
-  if t64_setup base-advance 'build|yes|SUCCESS|https://github.com/o/r/actions/runs/701/job/1'; then
-    t64_git clone -q "$t64_case/origin.git" "$t64_case/other" \
-      && printf 'base2\n' > "$t64_case/other/base2.txt" \
-      && t64_git -C "$t64_case/other" add base2.txt \
-      && t64_git -C "$t64_case/other" commit -q -m base2 \
-      && t64_git -C "$t64_case/other" push -q origin main \
-      || case_err="$case_err base-advance-failed"
-    t64_run "$t64_cmd_watch"; t64_expect watch 0
-    t64_run "$t64_cmd_fetch"; t64_expect fetch 0
-    t64_run "$t64_cmd_eligible"; t64_expect stale-head-contains-base 1
-    t64_run "$t64_cmd_view"
-    [ "$(t64_field state)" = OPEN ] || case_err="$case_err merged-before-rebase"
+  # Base advance: the head no longer contains the base tip, so the merge waits
+  # for a rebase; the rebased head merges, the trees match, and the PR body
+  # held the Cost line before the merge.
+  if t64_setup base-advance; then
+    t64_advance
+    t64_run cost 0 "$t64_cmd_cost"
+    t64_run fetch 0 "$t64_cmd_fetch"
+    t64_run stale-head-contains-base 1 "$t64_cmd_eligible"
     t64_git -C "$t64_case/work" rebase -q origin/main || case_err="$case_err rebase-failed"
-    t64_run "$t64_cmd_push"; t64_expect push 0
+    t64_run push 0 "$t64_cmd_push"
     t64_head=$(t64_git -C "$t64_case/work" rev-parse HEAD); t64_sha=$t64_head
-    t64_run "$t64_cmd_watch"; t64_expect rebased-watch 0
-    t64_run "$t64_cmd_eligible"; t64_expect rebased-head-contains-base 0
-    t64_run "$t64_cmd_rangediff"; t64_expect range-diff 0
+    t64_run range-diff 0 "$t64_cmd_rangediff"
     printf '%s\n' "$t64_stdout" | grep -qE '^1: +[0-9a-f]+ = 1: +[0-9a-f]+ feature$' \
       || case_err="$case_err range-diff-not-unchanged:$(printf '%s' "$t64_stdout" | tr '\n' ' ')"
-    t64_run "$t64_cmd_merge"; t64_expect merge 0
-    t64_run "$t64_cmd_view"; t64_expect view 0
-    [ "$(t64_field state)" = MERGED ] || case_err="$case_err not-merged"
-    t64_mergeoid=$(t64_field oid)
-    t64_run "$t64_cmd_fetch"; t64_expect refetch 0
-    t64_run "$t64_cmd_tree"; t64_expect tree-equal 0
-    t64_head=$t64_old; t64_run "$t64_cmd_tree"; t64_expect stale-tree-differs 1; t64_head=$t64_sha
-    [ ! -s "$t64_case/bypass" ] || case_err="$case_err bypass:$(tr '\n' ' ' < "$t64_case/bypass")"
+    t64_deliver
+    [ "$(grep -c '^Cost: .* dispatches' "$t64_case/body-at-merge")" = 1 ] && grep -qx 'Closes #1' "$t64_case/body-at-merge" \
+      || case_err="$case_err merged-without-the-cost-line"
+    t64_head=$t64_old; t64_run stale-tree-differs 1 "$t64_cmd_tree"
   fi
-  installer_result "T64 behavior: an advanced base refuses the merge until rebased, then merges the verified tree"
+  installer_result "T64 behavior: an advanced base refuses the merge until rebased, then merges the verified tree with its cost recorded"
+
+  # Sync PR (#129): the merge commit that brings another repository's history
+  # survives an advanced base and the merge itself; a squash would drop it.
+  for t64_method_case in --merge --squash; do
+    t64_setup "sync$t64_method_case" || break
+    t64_method=$t64_method_case
+    t64_git init -q -b main "$t64_case/upstream" && t64_commit "$t64_case/upstream" upstream \
+      && t64_git -C "$t64_case/work" fetch -q "$t64_case/upstream" main \
+      && t64_up=$(t64_git -C "$t64_case/work" rev-parse FETCH_HEAD) \
+      && t64_git -C "$t64_case/work" merge -q --allow-unrelated-histories -m 'sync upstream' "$t64_up" \
+      && t64_git -C "$t64_case/work" push -q origin feature || case_err="$case_err sync-setup-failed"
+    t64_advance
+    t64_run fetch 0 "$t64_cmd_fetch"
+    t64_run update 0 "$t64_cmd_update --no-edit"
+    t64_git -C "$t64_case/work" push -q origin feature || case_err="$case_err plain-push-failed"
+    t64_head=$(t64_git -C "$t64_case/work" rev-parse HEAD); t64_sha=$t64_head
+    t64_deliver
+    t64_kept=no; t64_git --git-dir="$t64_case/origin.git" merge-base --is-ancestor "$t64_up" main && t64_kept=yes
+    case "$t64_method:$t64_kept" in
+      --merge:yes) ;;
+      --squash:no) ;; # control: the check above can fail
+      *) case_err="$case_err $t64_method-upstream-kept-$t64_kept" ;;
+    esac
+    installer_result "T64 behavior: a sync PR merged with $t64_method$([ "$t64_method" = --merge ] && echo ' keeps the upstream history' || echo ' would lose it (control)')"
+  done
 
   # Stale base: `git fetch origin <base>` refreshed the base's lease but left
   # the local base behind. Under push.default=matching an unqualified
   # --force-with-lease push would rewind the remote base to that stale tip; the
   # documented push names the feature branch and its old head, so only it moves.
-  if t64_setup stale-base-push ''; then
-    t64_git -C "$t64_case/work" config push.default matching \
-      && t64_git clone -q "$t64_case/origin.git" "$t64_case/other" \
-      && printf 'base2\n' > "$t64_case/other/base2.txt" \
-      && t64_git -C "$t64_case/other" add base2.txt \
-      && t64_git -C "$t64_case/other" commit -q -m base2 \
-      && t64_git -C "$t64_case/other" push -q origin main \
-      || case_err="$case_err base-advance-failed"
+  if t64_setup stale-base-push; then
+    t64_git -C "$t64_case/work" config push.default matching || case_err="$case_err config-failed"
+    t64_advance
     t64_base=$(t64_git --git-dir="$t64_case/origin.git" rev-parse refs/heads/main)
-    t64_run "$t64_cmd_fetch"; t64_expect fetch 0
+    t64_run fetch 0 "$t64_cmd_fetch"
     t64_git -C "$t64_case/work" rebase -q origin/main || case_err="$case_err rebase-failed"
     t64_head=$(t64_git -C "$t64_case/work" rev-parse HEAD)
     [ "$t64_head" != "$t64_old" ] || case_err="$case_err rebase-did-not-move-head"
-    t64_run "$t64_cmd_push"; t64_expect push 0
+    t64_run push 0 "$t64_cmd_push"
     t64_refs=$(t64_git --git-dir="$t64_case/origin.git" for-each-ref --format='%(refname) %(objectname)')
     [ "$t64_refs" = "refs/heads/feature $t64_head"$'\n'"refs/heads/main $t64_base" ] \
       || case_err="$case_err remote-refs:$(printf '%s' "$t64_refs" | tr '\n' ' ')"
@@ -2571,9 +2416,9 @@ else bad "T73 original CLI replay" "expected the same reader invocation to disti
 
 # ---------------------------------------------------------------- T74
 # On Copilot CLI the gate reads ~/.copilot/session-state/<session>/events.jsonl.
-# Run the reference's own two queries against fixtures: the first must list
-# every model that answered one dispatch, the second must expose any task or
-# skill call made inside it, and neither may pick up another dispatch's events.
+# Run the script the reference names against fixtures: it must list every model
+# that answered one dispatch, expose any task or skill call made inside it, and
+# never pick up another dispatch's events.
 case_err=""
 t74_doc=skills/fc-build-or-fix/reference/gate-provenance.md
 t74_section=$(sed -n '/^## Copilot CLI record$/,/^## /p' "$t74_doc")
@@ -2581,13 +2426,10 @@ for t74_phrase in '~/.copilot/session-state/<session>/events.jsonl' 'GATE UNSATI
     'A missing or unreadable file' 'no `subagent.completed` event for the dispatch' 'an `UNKNOWN` model'; do
   case "$t74_section" in *"$t74_phrase"*) ;; *) case_err="$case_err missing-phrase:$t74_phrase" ;; esac
 done
-t74_models=$(printf '%s\n' "$t74_section" | grep -E '^jq -r --arg call ' | sed -n 1p)
-t74_nested=$(printf '%s\n' "$t74_section" | grep -E '^jq -r --arg call ' | sed -n 2p)
-t74_done=$(printf '%s\n' "$t74_section" | grep -E '^jq -r --arg call ' | sed -n 3p)
-[ -n "$t74_models" ] && [ -n "$t74_nested" ] && [ -n "$t74_done" ] || case_err="$case_err queries-missing"
-if ! command -v jq >/dev/null 2>&1; then
-  skip "T74 Copilot record queries (jq unavailable)"
-elif [ -n "$t74_models" ] && [ -n "$t74_nested" ] && [ -n "$t74_done" ]; then
+t74_v=scripts/verify-review.sh
+if ! command -v python3 >/dev/null 2>&1; then
+  skip "T74 Copilot record checks (python3 unavailable)"
+else
   t74_dir=$(mktemp -d); CLEANUP_PATHS+=("$t74_dir")
   ev() { printf '%s\n' "$1" >> "$t74_dir/$2"; }
   for f in clean fallback delegated unknown incomplete; do
@@ -2605,22 +2447,21 @@ elif [ -n "$t74_models" ] && [ -n "$t74_nested" ] && [ -n "$t74_done" ]; then
   for f in clean fallback delegated unknown; do
     ev '{"type":"subagent.completed","data":{"toolCallId":"call_R","model":"gpt-6-astra","totalTokens":1200}}' "$f"
   done
-  t74_run() { # query, fixture
-    local call=call_R events="$t74_dir/$2"
-    eval "$1" 2>&1 | tr '\n' ' ' | sed 's/ $//'
+  t74_run() { # wanted report fragment, wanted last line, fixture
+    local out
+    mkdir -p "$t74_dir/s-$3"; [ ! -f "$t74_dir/$3" ] || cp "$t74_dir/$3" "$t74_dir/s-$3/events.jsonl"
+    out=$(bash "$t74_v" "$t74_dir/s-$3" --call call_R --author-family claude-opus 2>&1)
+    case "$out" in *"$1"*"$2") ;; *) case_err="$case_err $3:'$(printf '%s' "$out" | tr '\n' ' ')'" ;; esac
   }
-  [ "$(t74_run "$t74_models" clean)" = 'gpt-6-astra' ] || case_err="$case_err clean-models:'$(t74_run "$t74_models" clean)'"
-  [ "$(t74_run "$t74_models" fallback)" = 'claude-haiku-4.5 gpt-6-astra' ] || case_err="$case_err fallback-models:'$(t74_run "$t74_models" fallback)'"
-  [ -z "$(t74_run "$t74_nested" clean)" ] || case_err="$case_err clean-nested:'$(t74_run "$t74_nested" clean)'"
-  [ "$(t74_run "$t74_nested" delegated)" = 'task skill' ] || case_err="$case_err delegated-nested:'$(t74_run "$t74_nested" delegated)'"
-  # Fail closed: an unknown model is visible, and a missing completion or file proves nothing.
-  case " $(t74_run "$t74_models" unknown) " in *' UNKNOWN '*) ;; *) case_err="$case_err unknown-model-hidden" ;; esac
-  [ "$(t74_run "$t74_done" clean)" = call_R ] || case_err="$case_err completed-not-found:'$(t74_run "$t74_done" clean)'"
-  [ -z "$(t74_run "$t74_done" incomplete)" ] || case_err="$case_err incomplete-reads-completed"
-  case "$(t74_run "$t74_done" missing)" in *call_R*) case_err="$case_err missing-file-reads-completed" ;; esac
-  case "$(t74_run "$t74_models" missing)" in *gpt-*|*claude-*) case_err="$case_err missing-file-reads-a-model" ;; esac
+  t74_run 'models: gpt-6-astra
+' PASS clean
+  t74_run 'models: gpt-6-astra, claude-haiku-4.5' PASS fallback
+  t74_run 'forbidden calls: task, skill' 'GATE UNSATISFIED: forbidden call: task, skill' delegated
+  t74_run UNKNOWN 'GATE UNSATISFIED: unknown model' unknown
+  t74_run 'models: gpt-6-astra' 'GATE UNSATISFIED: the review did not finish' incomplete
+  t74_run 'GATE UNSATISFIED: unreadable record' '' missing
 fi
-installer_result "T74 Copilot record queries list every model of one dispatch, expose nested task or skill calls, and fail closed"
+installer_result "T74 the Copilot record check lists every model of one dispatch, exposes nested task or skill calls, and fails closed"
 
 # ---------------------------------------------------------------- T76
 # The installers install the plugin through each CLI found on PATH, then
@@ -3620,7 +3461,7 @@ elif m == "event-name": r["hookSpecificOutput"]["hookEventName"] = "UserPromptSu
 elif m in ("no-trigger", "no-reroute", "no-think-first", "no-question-routing", "no-autonomy", "no-answer-first",
            "no-user-language", "no-preserve", "no-full-prose", "no-on-request", "no-plain-terms", "no-exact-code", "no-reasoning-guard", "no-user-wins"):
     cut = {"no-trigger": "When a request asks to build, fix, change, refactor, implement, add, or extend code, ",
-           "no-reroute": "If a task grows mid-way, such as a new repository, a refactor, or a release, pause and route the new scope through /fc-build-or-fix instead of continuing inline. ",
+           "no-reroute": "If a task grows mid-way into a new repository, refactor, or release, route the new scope through /fc-build-or-fix. ",
            "no-think-first": ", and other work researches, brainstorms, and asks the user before building",
            "no-question-routing": "A question that needs evidence from several places goes to /fc-research, a choice between approaches to /fc-brainstorm, and an unexplained failure to /fc-debug; answer simple questions directly. ",
            "no-autonomy": " In a /goal or Copilot autopilot session, or after the user says 'you handle all', ask the user nothing; /fc-build-or-fix says how to decide alone.",
@@ -3812,10 +3653,10 @@ t81_rules=(
   'critique-no-runtime|designer|^## Critique mode$|^## |With no runtime, report "cannot verify"; never pass on code alone.'
   'critique-verdict|designer|^## Critique mode$|^## |**Verdict:** PASS | CRITICAL | IMPORTANT'
   'critique-blockers|designer|^## Critique mode$|^## |List every CRITICAL and every unmet brief item, because each blocks the gate on its own; otherwise report the single most material finding.'
-  'standard-brief|bof|^2\. Think first|^3\. |When the change alters a user-visible interface, dispatch `feature-crew:fc-designer` in brief mode with an explicit `model` override from the authoring rule and fold its brief into the spec.'
-  'standard-critique|bof|^7\. |^8\. |For a user-visible interface change, first dispatch `feature-crew:fc-designer` in critique mode with the selector below'
-  'complex-brief|complex|^2\. \*\*Spec|^3\. |When the change alters a user-visible interface, fold a `feature-crew:fc-designer` brief into the spec'
-  'complex-critique|complex|^9\. \*\*Per-task QA|^10\. |For a user-visible interface, also select an override for the implementation author before `feature-crew:fc-designer` in critique mode.'
+  'standard-brief|bof|^2\. Think first|^3\. |For a new screen, layout, or interaction (gate 2), dispatch `feature-crew:fc-designer` in brief mode with an explicit `model` override from the authoring rule and fold its brief into the spec.'
+  'standard-critique|bof|^7\. |^8\. |For a new screen, layout, or interaction, first dispatch `feature-crew:fc-designer` in critique mode with the selector below'
+  'complex-brief|complex|^2\. \*\*Spec|^3\. |For a new screen, layout, or interaction, fold a `feature-crew:fc-designer` brief into the spec'
+  'complex-critique|complex|^9\. \*\*Per-task QA|^10\. |For a new screen, layout, or interaction, also select an override for the implementation author before `feature-crew:fc-designer` in critique mode.'
   'claude-seven-roles|claude|^## Models|^## |All seven installed role agents'
 )
 # label|doc|section start|section end|text that must stay absent from that section
@@ -3996,7 +3837,11 @@ fi
 # graders/*.md with a known type; results/ stays out of git. The suite itself
 # costs model calls and runs by hand (Development and Release), not here.
 t82b_err=""
-t82b_cases=(evals/routes-build-request evals/reads-signup-rule evals/reuses-existing-helper evals/marks-shortcut evals/catches-planted-defects evals/fixes-typos)
+t82b_cases=()
+for t82b_case in evals/*/; do case "$t82b_case" in evals/results/) ;; *) t82b_cases+=("${t82b_case%/}") ;; esac; done
+for t82b_case in routes-build-request reads-signup-rule reuses-existing-helper marks-shortcut catches-planted-defects fixes-typos; do
+  [ -f "evals/$t82b_case/prompt.md" ] || t82b_err="$t82b_err evals/$t82b_case:missing"
+done
 for t82b_case in "${t82b_cases[@]}"; do
   [ -f "$t82b_case/prompt.md" ] || { t82b_err="$t82b_err $t82b_case:no-prompt"; continue; }
   head -1 "$t82b_case/prompt.md" | grep -qx -- '---' || t82b_err="$t82b_err $t82b_case:no-frontmatter"
@@ -4011,8 +3856,18 @@ for t82b_case in "${t82b_cases[@]}"; do
       || t82b_err="$t82b_err $t82b_g:bad-type"
   done
   [ "$t82b_n" -ge 2 ] || t82b_err="$t82b_err $t82b_case:needs-result-and-process-graders"
+  if grep -q '^tags: \[v6-12' "$t82b_case/prompt.md"; then
+    grep -qE '^type: (llm|regex)$' "$t82b_case"/graders/*.md && grep -qE '^type: tool_used$' "$t82b_case"/graders/*.md \
+      || t82b_err="$t82b_err $t82b_case:needs-one-result-and-one-process-grader"
+  fi
 done
-for t82b_case in evals/reuses-existing-helper evals/marks-shortcut evals/catches-planted-defects evals/fixes-typos; do
+# v6.12.0: every acceptance bullet that asks for an eval case or a fixture of
+# behavior has its own case, tagged with its issue (issue:cases).
+for t82b_want in 115:4 116:3 117:2 118:1 119:2 122:2 123:2 126:2 128:2 129:1 131:2 132:2 133:2 134:1 135:1; do
+  t82b_n=$(grep -lE "^tags: .*issue-${t82b_want%:*}[],]" evals/*/prompt.md | wc -l | tr -d ' ')
+  [ "$t82b_n" = "${t82b_want#*:}" ] || t82b_err="$t82b_err issue-${t82b_want%:*}:$t82b_n-cases(want-${t82b_want#*:})"
+done
+for t82b_case in evals/{reuses-existing-helper,marks-shortcut,catches-planted-defects,fixes-typos,runs-the-combined-product,finds-the-second-copy-of-a-list,separates-old-and-new-failures,rejects-a-base-that-does-not-build,rejects-a-repeating-generator}; do
   [ -f "$t82b_case/case.yaml" ] && [ -f "$t82b_case/fixture.sh" ] \
     && grep -q '^  scaffold_script: fixture.sh$' "$t82b_case/case.yaml" \
     && bash -n "$t82b_case/fixture.sh" 2>/dev/null \
@@ -4027,6 +3882,9 @@ root = Path("evals")
 positive, negative = (root / name for name in ("routes-build-request", "reads-signup-rule"))
 def metadata(path):
     return yaml.safe_load(path.read_text(encoding="utf-8").split("---", 2)[1])
+for path in sorted(root.glob("*/prompt.md")) + sorted(root.glob("*/graders/*.md")):
+    try: assert isinstance(metadata(path), dict)
+    except Exception as exc: raise SystemExit(f"{path}: frontmatter does not parse: {exc}")
 pg = metadata(positive / "graders/skill-fired.md")
 ng = metadata(negative / "graders/no-build.md")
 assert ng["type"] == "tool_used" and ng["tool"] == "Skill" and ng["arm"] == "both"
@@ -4203,14 +4061,14 @@ t84_rules=(
   'vote-worked|designer|^## Critique mode$|^## |Worked vote: aliases A, B, C, and D are requested; A records model 1, B and C both record model 2, and D'"'"'s provider says it serves no such model → two voters, models 1 and 2, and model 2 must approve in both its records; D is reported. Had D recorded a third model, it would be a third voter.'
   'vote-worked-missing|designer|^## Critique mode$|^## |If model 1 rejects and its request on the revision hits a rate limit, model 1 is a required voter missing from the final round → `GATE UNSATISFIED`.'
   'gate-preview-confirm|bof|^2\. \*\*User approves the spec|^3\. |for a user-visible interface, the user also confirms one option of the `fc-designer` preview'
-  'gate-vote-pointer|bof|^## Hard gates$|^## |Under autonomy a user-visible interface still needs approval of its preview: load [reference/preview-vote.md](reference/preview-vote.md) and run its vote; if it cannot be loaded, stop the UI step with `GATE UNSATISFIED`.'
+  'gate-vote-pointer|bof|^## Hard gates$|^## |Under autonomy a new screen, layout, or interaction still needs approval of its preview: load [reference/preview-vote.md](reference/preview-vote.md) and run its vote; if it cannot be loaded, stop the UI step with `GATE UNSATISFIED`.'
   'gate-vote-stands-in|vote|^## Vote$|^## |this vote stands in for the user'"'"'s approval, not for the cross-family audit, so the author'"'"'s own family may vote while every other record check still applies'
   'gate-vote-parallel|vote|^## Vote$|^## |the author'"'"'s own model included, all in parallel.'
   'gate-vote-advisory|vote|^## Vote$|^## |A vote approves when it has no CRITICAL and no unmet brief item; IMPORTANT findings go to the revision as advice.'
   'gate-vote-keeps|vote|^## Vote$|^## |Every stop keeps the preview and its findings for the user.'
   'dispatch-vote-parallel|gates|^## Dispatch rules$|^## |and preview voters run in parallel (hard gate 2).'
   'complex-reviewer-failover|complex|^## Flow$|^1\. |Missing author evidence leaves the gate unsatisfied; a reviewer with missing evidence or a family collision fails over to the next candidate, and the gate is unsatisfied when none is left.'
-  'complex-preview-branch|complex|^4\. \*\*User approves the spec|^5\. |the user'"'"'s confirmed preview option is needed too, or under autonomy the recorded preview vote (hard gate 2).'
+  'complex-preview-branch|complex|^4\. \*\*User approves the spec|^5\. |for a new screen, layout, or interaction the user'"'"'s confirmed preview option or, under autonomy, the recorded vote.'
   'gate-preview-autonomy|vote|^## Vote$|^## |Under autonomy the preview is not waived;'
   'gate-preview-not-waived|vote|^## Vote$|^## |name the one option to build, then dispatch a blind `feature-crew:fc-designer` critique of that preview revision to every candidate the harness can request'
   'gate-vote-grouped|vote|^## Vote$|^## |Group the vote by recorded model, not alias. The required voters are the author'"'"'s model, every candidate whose id is known, and every model any round has recorded; pass only when the final round holds a verified approval from each, in every record it produced, and at least two families voted.'
@@ -5495,8 +5353,8 @@ fi
 # and exhaustion.
 t87_fx=$(mktemp -d)
 CLEANUP_PATHS+=("$t87_fx")
-t87_jq=$(sed -n '/^```bash$/,/^```$/p' "$t87_doc_prov" | sed -n '2p')
-if [ -n "$t87_jq" ]; then
+t87_models='bash scripts/verify-review.sh --models "$record"'
+if grep -qF 'verify-review.sh --models <record>' "$t87_doc_prov"; then
   printf '%s\n' \
     '{"type":"assistant","message":{"model":"alpha-1","content":[{"type":"text","text":"Output blocked by content filtering policy"}]}}' \
     > "$t87_fx/refused-zero-edit.jsonl"
@@ -5514,21 +5372,19 @@ if [ -n "$t87_jq" ]; then
   cat <<'T87_FX' > "$t87_fx/runner.py"
 import json, os, re, subprocess, sys
 
-fx, jq_cmd = sys.argv[1], sys.argv[2]
+fx, models_cmd = sys.argv[1], sys.argv[2]
 errors = []
 
-def run_jq_models(path):
+def recorded_models(path):
     if not os.path.isfile(path):
         return None
     env = dict(os.environ, record=path)
-    p = subprocess.run(["bash", "-o", "pipefail", "-c", jq_cmd], env=env, capture_output=True, text=True)
+    p = subprocess.run(["bash", "-c", models_cmd], env=env, capture_output=True, text=True)
     if p.returncode != 0:
         return None
     models = []
     for line in p.stdout.splitlines():
-        parts = line.strip().split(None, 1)
-        if len(parts) == 2:
-            models.append(parts[1])
+        models.append(line.rsplit(" | ", 1)[0])
     return models if models else None
 
 def family_of(model_id):
@@ -5555,7 +5411,7 @@ def has_write_tool(path):
 def author_families(attempts):
     fams = set()
     for att in attempts:
-        models = run_jq_models(att["record"])
+        models = recorded_models(att["record"])
         if att["discarded"]:
             # Proven zero-change discarded attempt excluded; unreadable/missing or modified -> fail closed
             if models is None or "UNKNOWN" in models:
@@ -5698,26 +5554,26 @@ if errors:
     sys.exit(1)
 print("OK")
 T87_FX
-  t87_run_fx() { # dir jq_cmd
+  t87_run_fx() { # dir, command that lists a record's models
     local out rc=0
     out=$(python3 "$t87_fx/runner.py" "$1" "$2" 2>&1) || rc=$?
     [ "$rc" -eq 0 ] && [ "$out" = "OK" ] && return 0
     printf 'rc=%s %s\n' "$rc" "$out"
     return 1
   }
-  if t87_fx_diag=$(t87_run_fx "$t87_fx" "$t87_jq"); then
+  if t87_fx_diag=$(t87_run_fx "$t87_fx" "$t87_models"); then
     ok "T87 executable fixtures: discarded-attempt provenance, mid-edit stop, sequential precedence, hard-gate lock, and exhaustion"
     # Mutation checks: a malformed JSONL record or crashing runner must never pass.
     t87_fx_bad=$(mktemp -d)
     CLEANUP_PATHS+=("$t87_fx_bad")
     cp "$t87_fx"/*.jsonl "$t87_fx_bad/"
     printf '{bad json\n' >> "$t87_fx_bad/refused-zero-edit.jsonl"
-    if ! t87_run_fx "$t87_fx_bad" "$t87_jq" >/dev/null; then
-      ok "T87 fixture mutation: malformed JSONL record rejected (pipefail + non-zero exit)"
+    if ! t87_run_fx "$t87_fx_bad" "$t87_models" >/dev/null; then
+      ok "T87 fixture mutation: malformed JSONL record rejected"
     else
       bad "T87 fixture mutation: malformed JSONL record" "passed despite corrupt JSONL"
     fi
-    if ! t87_run_fx "$t87_fx/no-such-dir" "$t87_jq" >/dev/null; then
+    if ! t87_run_fx "$t87_fx/no-such-dir" "$t87_models" >/dev/null; then
       ok "T87 fixture mutation: crashing/missing-fixture runner rejected"
     else
       bad "T87 fixture mutation: crashing/missing-fixture runner" "passed despite runner failure"
@@ -5726,7 +5582,7 @@ T87_FX
     bad "T87 executable failover/provenance fixtures" "$t87_fx_diag"
   fi
 else
-  bad "T87 executable fixtures" "could not extract jq query from $t87_doc_prov"
+  bad "T87 executable fixtures" "$t87_doc_prov does not name the command that lists models"
 fi
 
 # ---------------------------------------------------------------- T88
@@ -5862,6 +5718,45 @@ if [ -f "$t88_report" ]; then
   if bash "$t88_report" "$t88_fx/no-such-session" >/dev/null 2>&1; then
     bad "T88 cost report mutation: missing session" "exit 0 for a path with no records"
   else ok "T88 cost report mutation: missing session rejected"; fi
+  # v6.12.0 (#120): --line prints the pull request's Cost line. A record that
+  # cannot be read prints ? and still exits 0, so cost never blocks a merge.
+  t88_line() { # label path want
+    local got rc=0
+    got=$(bash "$t88_report" --line "$2" 2>/dev/null) || rc=$?
+    if [ "$rc" -eq 0 ] && [ "$got" = "$3" ]; then ok "T88 cost line: $1"; else bad "T88 cost line: $1" "rc=$rc got: $got"; fi
+  }
+  t88_line "Claude Code" "$t88_fx/claude/s1.jsonl" \
+    'Cost: 2 dispatches, ~2k dispatch tokens, ~10 min wall-clock, models: claude-sonnet-5-5 + gpt-6.3-astra[1m]'
+  t88_line "Copilot CLI" "$t88_fx/copilot" \
+    'Cost: 2 dispatches, ~2k dispatch tokens, ~3 min wall-clock, models: claude-sonnet-5.5 + gpt-6-astra'
+  t88_line "unknown usage prints ? for the tokens only" "$t88_fx/claude-unknown/s1.jsonl" \
+    'Cost: 3 dispatches, ~? dispatch tokens, ~10 min wall-clock, models: claude-sonnet-5-5 + gpt-6.3-astra[1m] + claude-haiku-5-5'
+  t88_line "a corrupt record never blocks" "$t88_fx/claude-bad/s1.jsonl" \
+    'Cost: ? dispatches, ~? dispatch tokens, ~? min wall-clock, models: ?'
+  t88_line "a missing session never blocks" "$t88_fx/no-such-session" \
+    'Cost: ? dispatches, ~? dispatch tokens, ~? min wall-clock, models: ?'
+  # --pr puts the line in the pull request: added once, replaced later, the
+  # rest of the body kept, and a failed edit only warns.
+  mkdir -p "$t88_fx/bin"
+  cat > "$t88_fx/bin/gh" <<'T88_GH'
+#!/usr/bin/env bash
+case "$1 $2 $3" in
+  'pr view 7') cat "$T88_BODY" ;;
+  'pr edit 7') [ ! -f "$T88_BODY.locked" ] || { echo 'HTTP 502: Bad Gateway' >&2; exit 1; }
+    [ "$4 $5" = '--body-file -' ] || exit 1; cat > "$T88_BODY.new" && mv "$T88_BODY.new" "$T88_BODY" ;;
+  *) exit 1 ;;
+esac
+T88_GH
+  chmod +x "$t88_fx/bin/gh"
+  case_err=""
+  printf 'What it does.\n\nCost: lower by batching dispatches on CI\n\nCloses #1\n' > "$t88_fx/body"
+  t88_pr() { T88_BODY="$t88_fx/body" PATH="$t88_fx/bin:$PATH" bash "$t88_report" --pr 7 "$1" >/dev/null 2>"$t88_fx/err" || case_err="$case_err exit-$?"; }
+  t88_pr "$t88_fx/no-such-session"
+  [ "$(cat "$t88_fx/body")" = "$(printf 'What it does.\n\nCost: lower by batching dispatches on CI\n\nCloses #1\n\nCost: ? dispatches, ~? dispatch tokens, ~? min wall-clock, models: ?')" ] || case_err="$case_err added:$(tr '\n' '/' < "$t88_fx/body")"
+  t88_pr "$t88_fx/copilot"
+  [ "$(cat "$t88_fx/body")" = "$(printf 'What it does.\n\nCost: lower by batching dispatches on CI\n\nCloses #1\n\nCost: 2 dispatches, ~2k dispatch tokens, ~3 min wall-clock, models: claude-sonnet-5.5 + gpt-6-astra')" ] || case_err="$case_err replaced:$(tr '\n' '/' < "$t88_fx/body")"
+  touch "$t88_fx/body.locked"; t88_pr "$t88_fx/copilot"; grep -q 'HTTP 502' "$t88_fx/err" || case_err="$case_err failed-edit-silent"
+  installer_result "T88 cost line: --pr adds it once, replaces it later, keeps the body, and never blocks"
 else
   bad "T88 cost report" "$t88_report missing"
 fi
@@ -5869,8 +5764,8 @@ fi
 # ---------------------------------------------------------------- T90
 # Lean build skill (#105): the four sections only gated flows use (cross-family
 # audit, dispatch rules, one-clue mode, cost telemetry) live in
-# reference/gates-and-dispatch.md, byte for byte except two link targets that
-# must resolve from reference/. Just Do It never loads them; every flow loads
+# reference/gates-and-dispatch.md, pinned byte for byte, with links that
+# resolve from reference/. Just Do It never loads them; every flow loads
 # them before every dispatch, audit, or verdict, and stops if it cannot.
 t90_ref=skills/fc-build-or-fix/reference/gates-and-dispatch.md
 t90_bof=skills/fc-build-or-fix/SKILL.md
@@ -5879,8 +5774,8 @@ t90_entry='For Standard or Complex, on escalation from Just Do It before the fir
 t90_gates='Gates 2, 5 and 6, and every audit or QA verdict, use [reference/gates-and-dispatch.md](reference/gates-and-dispatch.md); load it first unless its full text is in your context now.'
 t90_citer='Before every dispatch (`Agent`, or Copilot `task`) or verdict here, load [gates-and-dispatch.md](../fc-build-or-fix/reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge.'
 t90_citers=(fc-research fc-brainstorm fc-review fc-second-opinion fc-ship fc-explain)
-# The four sections at c207977, after only the two link-target substitutions.
-t90_sha=f0f9862aa5a4ac062b5f1f2a15657f920aad2623fd5eb04fef21bbaff2c899d5
+# The four sections as reviewed for v6.12.0 (#115, #120, #121): any edit needs a new hash.
+t90_sha=af85feb71e131ed1b7d1a9ba92f0132349fcefe25a5297d1d8906098c7d63b51
 t90_contract() { # root
   local r=$1 errors="" h body sha c
   [ -f "$r/$t90_ref" ] || { printf ' no-reference\n'; return; }
@@ -5922,7 +5817,7 @@ if [ -z "$t90_err" ]; then
   t90_mutate gate-removed "$t90_bof" "$t90_gates" "" gate-pointer
   t90_mutate citer-first-only skills/fc-brainstorm/SKILL.md "Before every dispatch" "Before your first dispatch" citer:fc-brainstorm
   t90_mutate rule-reworded "$t90_ref" "Same-family review and self-critique do not satisfy a gate." "Same-family review may satisfy a gate." moved-text-changed
-  t90_mutate extra-eof-newline "$t90_ref" "is exempt." $'is exempt.\n' moved-text-changed
+  t90_mutate extra-eof-newline "$t90_ref" "Light are exempt." $'Light are exempt.\n' moved-text-changed
   t90_mutate entry-no-reload "$t90_bof" ", and reload it before judging any returned verdict if it is not;" ";" entry-pointer
   t90_mutate stale-link "$t90_ref" "](gate-provenance.md)" "](reference/gate-provenance.md)" "moved-text-changed reference-links"
   t90_mutate section-back-in-skill "$t90_bof" "## Hard gates" $'## One-clue mode\n\n## Hard gates' "still-in-skill:One-clue mode"
@@ -6126,8 +6021,9 @@ t92_hosts() ( # root, mode -> exit status of check-hosts.sh
 cli=$(basename "$0"); dest="$HOME/.copilot/installed-plugins/feature-crew/feature-crew"
 case "$*" in
   "plugin marketplace list") echo feature-crew ;;
-  "plugin marketplace add "*) mkdir -p "$HOME/marketplaces/feature-crew" && cp -R "$FC_SRC/skills" "$HOME/marketplaces/feature-crew/" ;;
-  "plugin install "*) mkdir -p "$dest"; [ "$FC_MODE" = empty ] || cp -R "$FC_SRC/skills" "$dest/" ;;
+  "plugin marketplace add "*) mkdir -p "$HOME/marketplaces/feature-crew" && cp -R "$FC_SRC/skills" "$FC_SRC/scripts" "$HOME/marketplaces/feature-crew/" ;;
+  "plugin install "*) mkdir -p "$dest"; [ "$FC_MODE" = empty ] || cp -R "$FC_SRC/skills" "$dest/"
+    [ "$FC_MODE" = empty ] || [ "$FC_MODE" = no-scripts ] || cp -R "$FC_SRC/scripts" "$dest/" ;;
   "plugin list --json")
     on=true; [ "$FC_MODE" != disabled ] || on=false
     if [ "$cli" = claude ]; then echo '[{"id":"feature-crew@feature-crew","enabled":'$on',"installPath":"'"$dest"'"}]'
@@ -6143,14 +6039,636 @@ case_err=""
 t92_hosts "$t92_tmp" good || case_err="$case_err good:$(grep -A1 FAIL "$t92_tmp/log" | head -2 | tr '\n' ' ')"
 for t92_mode in empty disabled; do
   t92_hosts "$t92_tmp" "$t92_mode" && case_err="$case_err $t92_mode-accepted"
-  [ "$(grep -c '^FAIL' "$t92_tmp/log")" = 4 ] || case_err="$case_err $t92_mode-not-4-failures"
+  [ "$(grep -c '^FAIL' "$t92_tmp/log")" = 6 ] || case_err="$case_err $t92_mode-not-6-failures"
 done
-installer_result "T92 host check fails when either CLI's install, user-wide or per repository, is empty or disabled"
+t92_hosts "$t92_tmp" no-scripts && case_err="$case_err no-scripts-accepted"
+[ "$(grep -c "^FAIL .* the skills' scripts run from the install" "$t92_tmp/log")" = 2 ] || case_err="$case_err no-scripts-not-2-failures"
+installer_result "T92 host check fails when either CLI's install, user-wide or per repository, is empty or disabled, or lacks the skills' scripts"
 t92_tmp=$(mktemp -d)
 CLEANUP_PATHS+=("$t92_tmp")
 t92_err=$(t92_release "$t92_tmp" 2>&1 | tr '\n' ' ')
 [ -z "$t92_err" ] && ok "T92 cut-release tags only a merged, green main head; a moved tag or same-named branch cannot publish" \
                    || bad "T92 release scripts" "issues: $t92_err"
+
+# ---------------------------------------------------------------- T93
+# The CI watcher (#125, #127): scripts/ci-watch.sh waits for every expected
+# workflow on one exact head, reruns only jobs that never got a runner, and
+# names each outcome. It runs against a gh stand-in whose clock moves only when
+# the watcher sleeps, so eight hours of retries take seconds here.
+t93_watch=scripts/ci-watch.sh; t93_repo=$PWD
+t93_root=$(mktemp -d)
+CLEANUP_PATHS+=("$t93_root")
+mkdir -p "$t93_root/bin"
+for t93_cmd in gh date sleep; do cp tests/stub-gh "$t93_root/bin/$t93_cmd" 2>/dev/null && chmod +x "$t93_root/bin/$t93_cmd"; done
+t93_ci='.github/workflows/ci.yml'; t93_wiki='.github/workflows/wiki.yml'
+t93_case() { # name, runs, jobs; PR #7 is open on one head with base main
+  t93_dir="$t93_root/$1"; mkdir -p "$t93_dir"
+  printf '%s\n' "$2" > "$t93_dir/runs"; printf '%s\n' "$3" > "$t93_dir/jobs"
+  printf 'ci.yml\nwiki.yml\n' > "$t93_dir/workflows"
+  echo 'OPEN|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|main' > "$t93_dir/pr"; : > "$t93_dir/calls"; : > "$t93_dir/reruns"
+}
+t93_done() { installer_result "$1"; case_err=""; } # one result may cover several cases, so only this clears the errors
+case_err=""
+t93_go() { # outcome wanted, watcher arguments
+  local want=$1 rc=0; shift
+  t93_out=$(FC_CASE="$t93_dir" PATH="$t93_root/bin:$PATH" bash "$t93_watch" "$@" 2> "$t93_dir/err") || rc=$?
+  [ "$(printf '%s\n' "$t93_out" | head -1)" = "outcome: $want" ] || case_err="$case_err outcome:'$(printf '%s' "$t93_out" | head -3 | tr '\n' ' ')'(want-$want)"
+  if [ "$want" = passed ]; then [ "$rc" = 0 ] || case_err="$case_err exit-$rc"; else [ "$rc" != 0 ] || case_err="$case_err exit-0-for-$want"; fi
+}
+t93_has() { case "$t93_out" in *"$1"*) ;; *) case_err="$case_err missing:'$1'" ;; esac; }
+t93_reruns() { [ "$(wc -l < "$t93_dir/reruns" | tr -d ' ')" = "$1" ] || case_err="$case_err reruns:$(wc -l < "$t93_dir/reruns" | tr -d ' ')(want-$1)"; }
+t93_pr=(--pr 7 --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)
+if [ ! -f "$t93_watch" ]; then
+  bad "T93 CI watcher" "$t93_watch missing"
+elif ! command -v jq >/dev/null 2>&1; then
+  skip "T93 CI watcher (jq unavailable for the gh stand-in)"
+else
+  t93_case success "11|$t93_ci|pull_request|feature|0|3|1000000" $'11|build|success\n11|test|success'
+  t93_go passed "${t93_pr[@]}" --expect ci.yml; t93_has 'build | success'; t93_has 'test | success'; t93_reruns 0
+  t93_done "T93 a green run on the exact head passes and names each job"
+
+  t93_case failure "11|$t93_ci|pull_request|feature|0|50|1000000" $'11|build|failure!\n11|slow|success'
+  t93_go failed "${t93_pr[@]}" --expect ci.yml; t93_has 'build | failure'; t93_has 'https://github.com/o/r/actions/job/111'; t93_reruns 0
+  [ "$(cat "$t93_dir/tick" 2>/dev/null || echo 0)" -lt 3 ] || case_err="$case_err waited-past-the-failure"
+  t93_done "T93 a real failure is reported at once, while other jobs still run"
+
+  t93_case lost "11|$t93_ci|pull_request|feature|0|2|1000000" $'11|mac|lost,lost,success\n11|publish|skipped,skipped,success\n11|linux|success'
+  t93_go passed "${t93_pr[@]}" --expect ci.yml; t93_reruns 2; t93_has 'mac | success'
+  t93_done "T93 a lost runner with a skipped dependent job is rerun until it passes"
+
+  t93_case lost-and-real "11|$t93_ci|pull_request|feature|0|2|1000000"$'\n'"12|$t93_wiki|pull_request|feature|0|1|1000000" $'11|mac|lost\n12|docs|failure'
+  t93_go failed "${t93_pr[@]}" --expect ci.yml --expect wiki.yml; t93_reruns 0; t93_has 'docs | failure'
+  t93_done "T93 a real failure next to a lost runner is reported, not retried"
+
+  t93_case same-run "11|$t93_ci|pull_request|feature|0|2|1000000" $'11|mac|lost\n11|windows|cancelled'
+  t93_go cancelled "${t93_pr[@]}" --expect ci.yml; t93_reruns 0; t93_has 'windows | cancelled'
+  t93_done "T93 an ordinary cancellation is neither a pass nor a lost runner"
+
+  t93_case lost-and-optional "11|$t93_ci|pull_request|feature|0|2|1000000" $'11|mac|lost\n11|lint|failure'
+  echo mac > "$t93_dir/required"
+  t93_go cancelled "${t93_pr[@]}" --expect ci.yml; t93_reruns 0; t93_has 'lint | failure'
+  t93_done "T93 a lost runner beside an optional failure is reported at once, not waited on"
+
+  t93_case refused "11|$t93_ci|pull_request|feature|0|1|1000000" '11|mac|lost'
+  echo 'HTTP 403: Must have admin rights to Repository. (https://api.github.com/)' > "$t93_dir/rerun-error"
+  t93_go retry-limit "${t93_pr[@]}" --expect ci.yml; t93_has 'HTTP 403'; t93_reruns 0
+  [ "$(cat "$t93_dir/tick")" -lt 10 ] || case_err="$case_err waited-on-a-refused-rerun"
+  t93_done "T93 a rerun that GitHub refuses is reported with its reason"
+
+  t93_case limit "11|$t93_ci|pull_request|feature|0|1|1000000" '11|mac|lost'
+  t93_go retry-limit "${t93_pr[@]}" --expect ci.yml --interval 1800; t93_has 'gh run rerun 11 --failed'; t93_has 'self-hosted'
+  t93_hours=$(( ($(cat "$t93_dir/clock") - 1000000) / 3600 ))
+  [ "$t93_hours" = 8 ] || case_err="$case_err stopped-after-${t93_hours}h(want-8)"
+  [ "$(wc -l < "$t93_dir/reruns")" -gt 5 ] || case_err="$case_err too-few-reruns"
+  t93_done "T93 lost runners are retried for eight hours, then the report gives the command that continues"
+
+  t93_case github-cap "11|$t93_ci|pull_request|feature|0|1|1000000" '11|mac|lost'
+  echo 51 > "$t93_dir/attempt.11"
+  t93_go retry-limit "${t93_pr[@]}" --expect ci.yml; t93_reruns 0; t93_has '50 reruns'
+  t93_done "T93 GitHub's cap of 50 reruns stops the retries early"
+
+  t93_case network "11|$t93_ci|pull_request|feature|0|2|1000000" '11|build|success'
+  echo 25 > "$t93_dir/errors"
+  t93_go passed "${t93_pr[@]}" --expect ci.yml
+  t93_done "T93 network and API errors are waited out, never read as a verdict"
+
+  t93_case auth "11|$t93_ci|pull_request|feature|0|2|1000000" '11|build|success'
+  echo 9999 > "$t93_dir/errors"; echo 'HTTP 401: Bad credentials (https://api.github.com/)' > "$t93_dir/error-text"
+  t93_go api-error "${t93_pr[@]}" --expect ci.yml; t93_has 'HTTP 401'
+  t93_done "T93 an error that waiting cannot fix is reported"
+
+  t93_case not-started '' ''
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml; t93_has 'ci.yml'; t93_has 'Actions tab'
+  t93_done "T93 CI that never starts is its own outcome and names the Actions tab"
+
+  t93_case partly "12|$t93_wiki|pull_request|feature|0|1|1000000" '12|docs|success'
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml --expect wiki.yml; t93_has 'ci.yml'
+  t93_done "T93 one fast green workflow does not pass for a main workflow that has not registered"
+
+  t93_case partly-busy "12|$t93_wiki|pull_request|feature|0|100|1000000" '12|docs|success'
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml --expect wiki.yml
+  [ "$(cat "$t93_dir/tick")" -lt 20 ] || case_err="$case_err waited-for-the-other-workflow"
+  t93_done "T93 a workflow that never registers is reported in minutes, even while another one runs"
+
+  t93_case late "12|$t93_wiki|pull_request|feature|0|1|1000000"$'\n'"11|$t93_ci|pull_request|feature|3|3|1000000" $'12|docs|success\n11|build|success'
+  t93_go passed "${t93_pr[@]}" --expect ci.yml --expect wiki.yml; t93_has 'build | success'
+  t93_done "T93 a workflow that registers late is waited for"
+
+  t93_case queued "11|$t93_ci|pull_request|feature|0|14|1000000" '11|build|success'
+  t93_go passed "${t93_pr[@]}" --expect ci.yml
+  t93_done "T93 queued CI is waited for, not called unstarted"
+
+  t93_case no-ci '' ''; rm "$t93_dir/workflows"
+  t93_go no-ci "${t93_pr[@]}" --expect none
+  t93_done "T93 a repository without CI is told apart from CI that did not start"
+
+  t93_case none-expected '' ''
+  t93_go none-expected "${t93_pr[@]}" --expect none; t93_has 'ci.yml'
+  t93_done "T93 a change that triggers no workflow lists the workflows for a second look"
+
+  t93_case required-missing "12|$t93_wiki|pull_request|feature|0|1|1000000" '12|docs|success'
+  echo framework > "$t93_dir/required"
+  t93_go not-started "${t93_pr[@]}" --expect wiki.yml; t93_has 'framework'
+  t93_done "T93 a required check that never appears blocks even when nobody expected its workflow"
+
+  t93_case optional "11|$t93_ci|pull_request|feature|0|2|1000000" $'11|framework|success\n11|lint|failure'
+  echo framework > "$t93_dir/required"
+  t93_go passed "${t93_pr[@]}" --expect ci.yml; t93_has 'lint | failure'
+  t93_done "T93 a failing optional check is named but does not fail the required ones"
+
+  t93_case optional-lost "11|$t93_ci|pull_request|feature|0|1|1000000" $'11|build|success\n11|lint|lost'
+  echo build > "$t93_dir/required"
+  t93_go passed "${t93_pr[@]}" --expect ci.yml; t93_reruns 0; t93_has 'lint | lost runner'
+  t93_done "T93 an optional check without a runner is named, not retried"
+
+  t93_case allowed-beside-lost "11|$t93_ci|pull_request|feature|0|1|1000000" $'11|mac|lost\n11|nightly-os|failure'
+  echo success > "$t93_dir/conclusion.11"
+  t93_go cancelled "${t93_pr[@]}" --expect ci.yml; t93_reruns 0
+  t93_done "T93 a lost runner beside a failure that the workflow allows is not rerun"
+
+  t93_case allowed "11|$t93_ci|pull_request|feature|0|2|1000000" $'11|build|success\n11|nightly-os|failure'
+  echo success > "$t93_dir/conclusion.11"
+  t93_go passed "${t93_pr[@]}" --expect ci.yml; t93_has 'nightly-os | failure, allowed'
+  t93_case allowed-required "11|$t93_ci|pull_request|feature|0|2|1000000" $'11|build|success\n11|nightly-os|failure'
+  echo success > "$t93_dir/conclusion.11"; echo nightly-os > "$t93_dir/required"
+  t93_go failed "${t93_pr[@]}" --expect ci.yml
+  t93_done "T93 a failure the workflow allows is named and passes, unless that check is required"
+
+  t93_case skipped-required "11|$t93_ci|pull_request|feature|0|2|1000000" $'11|framework|skipped\n11|lint|success'
+  echo framework > "$t93_dir/required"
+  t93_go skipped "${t93_pr[@]}" --expect ci.yml; t93_has 'framework | skipped'
+  t93_done "T93 a skipped required check is never a pass"
+
+  t93_case external "11|$t93_ci|pull_request|feature|0|2|1000000" '11|build|success'
+  echo 'buildkite|completed|failure' > "$t93_dir/external"
+  t93_go failed "${t93_pr[@]}" --expect ci.yml; t93_has 'buildkite | failure'
+  t93_done "T93 a check from another CI service counts"
+
+  t93_case moved "11|$t93_ci|pull_request|feature|0|9|1000000" '11|build|success'
+  echo '2|dddddddddddddddddddddddddddddddddddddddd' > "$t93_dir/head-moves"
+  t93_go head-changed "${t93_pr[@]}" --expect ci.yml; t93_has 'dddddddddddddddddddddddddddddddddddddddd'
+  t93_done "T93 a new head stops the watch"
+
+  t93_case merged "11|$t93_ci|pull_request|feature|0|9|1000000" '11|build|success'
+  echo 'MERGED|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|main' > "$t93_dir/pr"
+  t93_go pr-merged "${t93_pr[@]}" --expect ci.yml
+  t93_done "T93 a merged or closed PR stops the watch"
+
+  t93_case wrong-trigger "11|$t93_ci|workflow_dispatch|feature|0|1|1000000"$'\n'"12|$t93_wiki|pull_request|feature|0|1|1000000" $'11|build|success\n12|docs|success'
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml --expect wiki.yml; t93_has 'ci.yml'; t93_has 'workflow_dispatch'
+  t93_done "T93 a manual run of the same commit never stands in for the workflow the PR should have started"
+
+  t93_case push-trigger "11|$t93_ci|push|feature|0|1|1000000" '11|build|success'
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml; t93_has 'ci.yml:push'
+  t93_case push-named "11|$t93_ci|push|feature|0|1|1000000" '11|build|success'
+  t93_go passed "${t93_pr[@]}" --expect ci.yml:push
+  t93_done "T93 a workflow that only runs on push is expected by naming that trigger"
+
+  t93_case target "11|$t93_ci|pull_request_target|feature|0|1|1000000" '11|label|success'
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml; t93_has 'ci.yml:pull_request_target'
+  t93_done "T93 a run in the base branch's context does not prove the head"
+
+  t93_case other-pr "11|$t93_ci|pull_request|feature|0|1|1000000" '11|build|success'
+  echo 8 > "$t93_dir/prs.11"
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml
+  t93_done "T93 another PR's run of the same commit does not count"
+
+  t93_case other-branch "11|$t93_ci|pull_request|unrelated|0|1|1000000" '11|build|success'
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml
+  t93_case other-branch-lost "11|$t93_ci|pull_request|unrelated|0|1|1000000" '11|build|lost'
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml; t93_reruns 0
+  t93_case other-fork "11|$t93_ci|pull_request|feature|0|1|1000000" '11|build|success'
+  echo 'someone/r' > "$t93_dir/repo.11"
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml
+  t93_case other-trigger "11|$t93_ci|workflow_run|unrelated|0|1|1000000" '11|build|success'
+  echo 8 > "$t93_dir/prs.11"
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml:workflow_run
+  t93_case other-trigger-lost "11|$t93_ci|pull_request|feature|0|1|1000000"$'\n'"12|$t93_wiki|workflow_run|unrelated|0|1|1000000" $'11|build|success\n12|docs|lost'
+  t93_go passed "${t93_pr[@]}" --expect ci.yml; t93_reruns 0
+  t93_done "T93 a run that names no PR counts only from the PR's own branch and repository"
+
+  t93_case spaced "11|.github/workflows/not ci.yml|pull_request|feature|0|1|1000000" '11|build|success'
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml
+  t93_case spaced-named "11|.github/workflows/main ci.yml|pull_request|feature|0|1|1000000" '11|build|success'
+  t93_go passed "${t93_pr[@]}" --expect 'main ci.yml'
+  t93_done "T93 workflow names are matched whole, spaces included"
+
+  t93_case app "11|$t93_ci|pull_request|feature|0|1|1000000" '11|build|success'
+  echo 'deploy|completed|success' > "$t93_dir/external"; printf 'deploy|555\nbuild|15368\n' > "$t93_dir/required"
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml; t93_has 'required check deploy'
+  t93_case app-right "11|$t93_ci|pull_request|feature|0|1|1000000" '11|build|success'
+  echo 'deploy|completed|success' > "$t93_dir/external"; printf 'deploy|222\nbuild|15368\n' > "$t93_dir/required"
+  t93_go passed "${t93_pr[@]}" --expect ci.yml
+  for t93_who in 'circleci[bot]|passed' 'someone|not-started'; do
+    t93_case "status-${t93_who%%|*}" "11|$t93_ci|pull_request|feature|0|1|1000000" '11|build|success'
+    printf 'deploy|success|%s\ndeploy|failure|%s\n' "${t93_who%%|*}" "${t93_who%%|*}" > "$t93_dir/statuses"; echo 'deploy|555' > "$t93_dir/required"
+    t93_go "${t93_who##*|}" "${t93_pr[@]}" --expect ci.yml
+  done
+  for t93_new in 'failure|failed' 'success|passed'; do # status names ignore case; only the newest counts
+    t93_old=success; [ "${t93_new%%|*}" = failure ] || t93_old=failure
+    for t93_rule in deploy ''; do
+      t93_case "status-case-$t93_old-$t93_rule" "11|$t93_ci|pull_request|feature|0|1|1000000" '11|build|success'
+      printf 'Deploy|%s|circleci[bot]\ndeploy|%s|circleci[bot]\n' "${t93_new%%|*}" "$t93_old" > "$t93_dir/statuses"
+      [ -z "$t93_rule" ] || echo 'deploy|555' > "$t93_dir/required"
+      t93_go "${t93_new##*|}" "${t93_pr[@]}" --expect ci.yml
+    done
+  done
+  t93_case status-unbound "11|$t93_ci|pull_request|feature|0|1|1000000" '11|build|success'
+  printf 'deploy|success|someone\ninternal|success|private[bot]\n' > "$t93_dir/statuses"; echo deploy > "$t93_dir/required"
+  t93_go passed "${t93_pr[@]}" --expect ci.yml
+  t93_done "T93 a required check counts only from the app that the rule names"
+
+  t93_case retargeted "11|$t93_ci|pull_request|feature|0|4|1000000" '11|build|success'
+  echo '2|stable' > "$t93_dir/base-moves"; echo extra > "$t93_dir/required.stable"
+  t93_go not-started "${t93_pr[@]}" --expect ci.yml; t93_has 'required check extra'
+  t93_done "T93 a PR that moves to another base is held to that base's required checks"
+
+  t93_case main-skipped "11|$t93_ci|pull_request|feature|0|1|1000000"$'\n'"12|$t93_wiki|pull_request|feature|0|1|1000000" $'11|build|skipped\n12|docs|success'
+  t93_go skipped "${t93_pr[@]}" --expect ci.yml --expect wiki.yml; t93_has 'ci.yml'
+  t93_case main-empty "11|$t93_ci|pull_request|feature|0|1|1000000"$'\n'"12|$t93_wiki|pull_request|feature|0|1|1000000" '12|docs|success'
+  t93_go skipped "${t93_pr[@]}" --expect ci.yml --expect wiki.yml; t93_has 'ci.yml'
+  t93_case main-cancelled "11|$t93_ci|pull_request|feature|0|1|1000000"$'\n'"12|$t93_wiki|pull_request|feature|0|1|1000000" $'11|build|cancelled\n12|docs|success'
+  echo docs > "$t93_dir/required"
+  t93_go cancelled "${t93_pr[@]}" --expect ci.yml --expect wiki.yml
+  t93_done "T93 a green workflow never hides a skipped, empty, or cancelled main one, even when only the green one is required"
+
+  t93_case rules-unknown "11|$t93_ci|pull_request|feature|0|1|1000000" '11|build|success'
+  echo 'HTTP 403: Resource not accessible by personal access token (https://api.github.com/)' > "$t93_dir/rules-error"
+  t93_go api-error "${t93_pr[@]}" --expect ci.yml; t93_has 'required checks'
+  t93_case rules-unavailable "11|$t93_ci|pull_request|feature|0|1|1000000" '11|build|success'
+  echo 'HTTP 403: Upgrade to GitHub Pro or make this repository public to enable this feature. (https://api.github.com/)' > "$t93_dir/rules-error"
+  t93_go passed "${t93_pr[@]}" --expect ci.yml
+  t93_done "T93 required checks that cannot be read are never treated as none; a plan without branch rules has none"
+
+  t93_case closed "11|$t93_ci|pull_request|feature|0|9|1000000" '11|build|success'
+  echo 'CLOSED|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|main' > "$t93_dir/pr"
+  t93_go pr-closed "${t93_pr[@]}" --expect ci.yml
+  t93_case endless "11|$t93_ci|pull_request|feature|0|3000|1000000" '11|build|success'
+  t93_go timed-out "${t93_pr[@]}" --expect ci.yml --interval 3600 --retry-hours 1; t93_has 'ci.yml'
+  t93_done "T93 a closed PR and a run that never ends stop the watch"
+
+  t93_case approval "11|$t93_ci|pull_request|feature|0|1|1000000" '11|build|skipped'
+  echo action_required > "$t93_dir/conclusion.11"
+  t93_go action-required "${t93_pr[@]}" --expect ci.yml
+  t93_done "T93 a run that waits for a person is reported"
+
+  t93_case release "11|$t93_ci|push|main|0|1|1000000"$'\n'"13|.github/workflows/release.yml|push|v1.2.3|1|2|1000000" $'11|build|failure\n13|publish|lost,success'
+  t93_go passed --ref v1.2.3 --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --expect release.yml; t93_reruns 1
+  t93_done "T93 a release run is watched by its tag, apart from other runs of the same commit"
+
+  for t93_end in cancelled failure; do
+    t93_case "release-$t93_end" "13|.github/workflows/release.yml|push|v1.2.3|0|2|1000000" $'13|test|success\n13|publish|skipped'
+    echo "$t93_end" > "$t93_dir/conclusion.13"
+    t93_want=cancelled; [ "$t93_end" = cancelled ] || t93_want=failed
+    t93_go "$t93_want" --ref v1.2.3 --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --expect release.yml
+  done
+  t93_done "T93 a release run that ended cancelled or failed never passes on one green job"
+
+  t93_case usage '' ''
+  for t93_args in '--pr 7 --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' '--head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --expect ci.yml' '--pr 7 --expect ci.yml' '--pr 7 --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --expect ci.yml --bogus' '--pr 7 --head abc1234 --expect ci.yml'; do
+    t93_rc=0; FC_CASE="$t93_dir" PATH="$t93_root/bin:$PATH" bash "$t93_watch" $t93_args >/dev/null 2>&1 || t93_rc=$?
+    [ "$t93_rc" = 2 ] || case_err="$case_err '$t93_args':exit-$t93_rc(want-2)"
+  done
+  [ ! -s "$t93_dir/calls" ] || case_err="$case_err called-gh-before-checking-arguments"
+  t93_done "T93 the watcher refuses to run without a head, a target, and the expected workflows"
+
+  t93_preflight() { # name, cron, last scheduled run, epoch now
+    t93_case "$1" '' ''; echo "$2" > "$t93_dir/cron"; echo "$4" > "$t93_dir/clock"
+    [ -z "$3" ] || echo "$3" > "$t93_dir/last-scheduled"
+    mkdir -p "$t93_dir/repo/.github/workflows"; : > "$t93_dir/repo/.github/workflows/ci.yml"; : > "$t93_dir/repo/.github/workflows/fresh.yml"
+    t93_out=$(cd "$t93_dir/repo" && FC_CASE="$t93_dir" PATH="$t93_root/bin:$PATH" bash "$t93_repo/$t93_watch" --preflight 2>&1) || case_err="$case_err exit-$?"
+  }
+  t93_day=86400
+  t93_preflight paused '17 6 * * *' 1970-01-05T06:17:00Z $((20 * t93_day))
+  t93_has 'workflow: .github/workflows/ci.yml | active | 1970-01-10T00:00:00Z'
+  t93_has 'warn: .github/workflows/nightly.yml is scheduled'; t93_has 'Actions tab'
+  t93_has 'warn: .github/workflows/old.yml is disabled_fork'
+  t93_has 'warn: .github/workflows/fresh.yml is in this checkout but GitHub does not list it'
+  case "$t93_out" in *'warn: .github/workflows/ci.yml'*) case_err="$case_err healthy-workflow-warned" ;; esac
+  t93_done "T93 preflight warns about a disabled workflow and a schedule that stopped, and names the Actions tab"
+  t93_preflight on-time '17 6 * * 1' 1970-01-05T06:17:00Z $((14 * t93_day))
+  case "$t93_out" in *'warn: .github/workflows/nightly.yml'*) case_err="$case_err weekly-schedule-called-overdue" ;; esac
+  t93_preflight never '17 6 1 * *' '' $((90 * t93_day)); t93_has 'warn: .github/workflows/nightly.yml is scheduled'
+  t93_preflight hourly '5 * * * *' '' $((2 * t93_day)); t93_has 'warn: .github/workflows/nightly.yml is scheduled'
+  t93_preflight quarter '*/15 * * * *' '' $((25 * 3600)); t93_has 'warn: .github/workflows/nightly.yml is scheduled'
+  t93_preflight quarters '0,15,30,45 * * * *' '' $((25 * 3600)); t93_has 'warn: .github/workflows/nightly.yml is scheduled'
+  t93_preflight twice '0 0,12 * * *' '' $((55 * 3600)); t93_has 'warn: .github/workflows/nightly.yml is scheduled'
+  t93_preflight twice-ok '0 0,12 * * *' '' $((40 * 3600))
+  case "$t93_out" in *'warn: .github/workflows/nightly.yml'*) case_err="$case_err twice-a-day-called-overdue-early" ;; esac
+  t93_preflight several $'17 6 1 * *\n5 */6 * * *' 1970-01-05T06:17:00Z $((8 * t93_day)); t93_has 'warn: .github/workflows/nightly.yml is scheduled'
+  t93_done "T93 preflight measures a schedule by its shortest period and counts one that never ran"
+  t93_preflight unreadable '17 6 * * *' '' 0; touch "$t93_dir/no-source"
+  t93_out=$(cd "$t93_dir/repo" && FC_CASE="$t93_dir" PATH="$t93_root/bin:$PATH" bash "$t93_repo/$t93_watch" --preflight 2>&1)
+  t93_has 'warn: .github/workflows/nightly.yml could not be read'
+  t93_done "T93 preflight says when it could not read a workflow's schedule"
+fi
+
+# ---------------------------------------------------------------- T94
+# A review's record check (#121) is a script, not a query rebuilt by hand:
+# scripts/verify-review.sh prints the models and families that answered and any
+# forbidden call, and passes only a finished review from outside the author's
+# families. Both record formats; everything unknown fails closed.
+t94_v=scripts/verify-review.sh
+t94_fx=$(mktemp -d)
+CLEANUP_PATHS+=("$t94_fx")
+t94_a() { # file, model, content JSON, stop reason
+  local block=${3-}
+  [ -n "$block" ] || block='{"type":"text","text":"PASS"}'
+  printf '{"type":"assistant","message":{"id":"m1","model":%s,"stop_reason":"%s","content":[%s]}}\n' "$2" "${4:-end_turn}" "$block" >> "$t94_fx/$1"
+}
+t94_e() { printf '%s\n' "$2" >> "$t94_fx/$1"; }
+t94_read='{"type":"tool_use","id":"t1","name":"Read","input":{}}'
+t94_a valid.jsonl '"gpt-6.3-astra[1m]"' "$t94_read" tool_use; t94_a valid.jsonl '"gpt-6.3-astra[1m]"'
+t94_a same.jsonl '"claude-opus-5-5"'
+t94_a prefix.jsonl '"anthropic/claude"'
+t94_a switch.jsonl '"gpt-6.3-astra"' "$t94_read" tool_use; t94_a switch.jsonl '"us.anthropic.claude-opus-5-5"'
+mkdir -p "$t94_fx/s/subagents"
+t94_a s/subagents/agent-r.jsonl '"gpt-6.3-astra"' '{"type":"tool_use","id":"call-7","name":"Agent","input":{}}' tool_use; t94_a s/subagents/agent-r.jsonl '"gpt-6.3-astra"'
+t94_e s/subagents/agent-k.meta.json '{"toolUseId":"call-7","agentType":"Explore"}'; t94_a s/subagents/agent-k.jsonl '"gemini-4-neon"'
+t94_a stream.jsonl '"gpt-6.3-astra"'; t94_e stream.jsonl '{"type":"stream_event","event":{"content_block":{"type":"tool_use","id":"x","name":"Skill"}}}'
+t94_a streammodel.jsonl '"gpt-6.3-astra"'; t94_e streammodel.jsonl '{"type":"stream_event","event":{"message":{"model":"claude-opus-5-5"}}}'
+t94_e nomodel.jsonl '{"type":"assistant","message":{"id":"m1","stop_reason":"end_turn","content":[{"type":"text","text":"PASS"}]}}'
+t94_a synthetic.jsonl '"gpt-6.3-astra"'; t94_a synthetic.jsonl '"<synthetic>"'
+t94_a cut.jsonl '"gpt-6.3-astra"'; printf '{"type":"assistant","mess' >> "$t94_fx/cut.jsonl"
+t94_a unfinished.jsonl '"gpt-6.3-astra"' "$t94_read" tool_use
+: > "$t94_fx/empty.jsonl"
+t94_cop() { # directory: a finished review dispatched as call_R beside another dispatch
+  mkdir -p "$t94_fx/$1"
+  t94_e "$1/events.jsonl" '{"type":"tool.execution_start","data":{"toolCallId":"call_R","toolName":"task"}}'
+  t94_e "$1/events.jsonl" '{"type":"subagent.started","data":{"toolCallId":"call_R","model":"gpt-6-astra"}}'
+  t94_e "$1/events.jsonl" '{"type":"assistant.message","data":{"parentToolCallId":"call_R","model":"gpt-6-astra"}}'
+  t94_e "$1/events.jsonl" '{"type":"assistant.message","data":{"model":"claude-opus-5.5"}}'
+  t94_e "$1/events.jsonl" '{"type":"tool.execution_start","data":{"toolCallId":"call_X","toolName":"task","parentToolCallId":"call_OTHER"}}'
+  [ "${2-}" = unfinished ] || t94_e "$1/events.jsonl" '{"type":"subagent.completed","data":{"toolCallId":"call_R","model":"gpt-6-astra"}}'
+}
+for t94_d in cop cop-call cop-unknown cop-same cop-cut cop-resumed cop-closed cop-nameless; do t94_cop $t94_d; done
+for t94_d in cop-unfinished cop-switch cop-placeholder; do t94_cop $t94_d unfinished; done
+printf '{"type":"assistant.message","da' >> "$t94_fx/cop-cut/events.jsonl"
+t94_e cop-resumed/events.jsonl '{"type":"subagent.started","data":{"toolCallId":"call_R","model":"gpt-6-astra"}}'
+t94_e cop-closed/events.jsonl '{"type":"tool.execution_complete","data":{"toolCallId":"call_R","success":true}}'
+t94_e cop-nameless/events.jsonl '{"type":"tool.execution_start","data":{"toolCallId":"call_N","parentToolCallId":"call_R"}}'
+t94_e cop-placeholder/events.jsonl '{"type":"assistant.message","data":{"parentToolCallId":"call_R","model":"unknown"}}'
+t94_e cop-placeholder/events.jsonl '{"type":"subagent.completed","data":{"toolCallId":"call_R","model":"gpt-6-astra"}}'
+t94_a resumed.jsonl '"gpt-6.3-astra"'; t94_e resumed.jsonl '{"type":"user","message":{"role":"user","content":"round 2"}}'
+t94_a placeholder.jsonl '"unknown"'
+t94_a restarted.jsonl '"gpt-6.3-astra"'; t94_e restarted.jsonl '{"type":"stream_event","event":{"type":"message_start","message":{"model":"gpt-6.3-astra"}}}'
+t94_a nameless.jsonl '"gpt-6.3-astra"' '{"type":"tool_use","id":"t9","input":{}}' tool_use; t94_a nameless.jsonl '"gpt-6.3-astra"'
+t94_a mixed.jsonl '"gpt-6"' "$t94_read" tool_use; t94_a mixed.jsonl '"gemini-4-neon"'
+t94_e shape.jsonl '{"type":"assistant","message":{"id":"m1","model":"gpt-6.3-astra","stop_reason":"end_turn","content":{"type":"tool_use","name":"Agent"}}}'
+t94_e cop-switch/events.jsonl '{"type":"assistant.message","data":{"parentToolCallId":"call_R","model":"claude-haiku-4.5"}}'
+t94_e cop-switch/events.jsonl '{"type":"subagent.completed","data":{"toolCallId":"call_R","model":"gpt-6-astra"}}'
+t94_e cop-same/events.jsonl '{"type":"assistant.message","data":{"parentToolCallId":"call_R","model":"claude-opus-5.5"}}'
+t94_e cop-call/events.jsonl '{"type":"tool.execution_start","data":{"toolCallId":"call_S","toolName":"skill","parentToolCallId":"call_R"}}'
+t94_e cop-unknown/events.jsonl '{"type":"assistant.message","data":{"parentToolCallId":"call_R"}}'
+t94_check() { # label, wanted last line (prefix), arguments
+  local label=$1 want=$2 out rc=0 last; shift 2
+  out=$(bash "$t94_v" "$@" 2>&1) || rc=$?
+  last=$(printf '%s\n' "$out" | tail -1)
+  case "$last" in "$want"*) ;; *) bad "T94 review record: $label" "got '$last', want '$want'"; return ;; esac
+  if { [ "$want" = PASS ] && [ "$rc" = 0 ]; } || { [ "$want" != PASS ] && [ "$rc" = 1 ]; }; then ok "T94 review record: $label"
+  else bad "T94 review record: $label" "exit $rc after '$last'"; fi
+}
+if [ ! -f "$t94_v" ]; then bad "T94 review record check" "$t94_v missing"
+elif ! command -v python3 >/dev/null 2>&1; then skip "T94 review record check (python3 unavailable)"
+else
+  t94_o=(--author-family claude-opus)
+  t94_check "a finished cross-family review passes" PASS "$t94_fx/valid.jsonl" "${t94_o[@]}"
+  t94_check "the author's own family is refused" 'GATE UNSATISFIED: same family as the author: claude-opus' "$t94_fx/same.jsonl" "${t94_o[@]}"
+  t94_check "a bare vendor id collides with every line of that vendor" 'GATE UNSATISFIED: same family as the author: claude' "$t94_fx/prefix.jsonl" "${t94_o[@]}"
+  t94_check "a second author family is checked too" 'GATE UNSATISFIED: same family as the author: gpt' "$t94_fx/valid.jsonl" "${t94_o[@]}" --author-family gpt
+  t94_check "a model switch into the author's family is refused" 'GATE UNSATISFIED: same family as the author: claude-opus' "$t94_fx/switch.jsonl" "${t94_o[@]}"
+  t94_check "a switch seen only in a stream event is refused" 'GATE UNSATISFIED: same family as the author: claude-opus' "$t94_fx/streammodel.jsonl" "${t94_o[@]}"
+  t94_check "a delegated call is refused" 'GATE UNSATISFIED: forbidden call: Agent' "$t94_fx/s/subagents/agent-r.jsonl" "${t94_o[@]}"
+  t94_check "a call seen only in a stream is refused" 'GATE UNSATISFIED: forbidden call: Skill' "$t94_fx/stream.jsonl" "${t94_o[@]}"
+  t94_check "a missing model is unknown" 'GATE UNSATISFIED: unknown model' "$t94_fx/nomodel.jsonl" "${t94_o[@]}"
+  t94_check "a synthetic model is unknown" 'GATE UNSATISFIED: unknown model' "$t94_fx/synthetic.jsonl" "${t94_o[@]}"
+  t94_check "a truncated record proves nothing" 'GATE UNSATISFIED: unreadable record' "$t94_fx/cut.jsonl" "${t94_o[@]}"
+  t94_check "a resumed review without an answer does not count" 'GATE UNSATISFIED: the review did not finish' "$t94_fx/resumed.jsonl" "${t94_o[@]}"
+  t94_check "a review whose next answer only began does not count" 'GATE UNSATISFIED: the review did not finish' "$t94_fx/restarted.jsonl" "${t94_o[@]}"
+  t94_check "a tool call without a name proves nothing" 'GATE UNSATISFIED: unreadable record' "$t94_fx/nameless.jsonl" "${t94_o[@]}"
+  t94_check "a review that switched between two other families stands" PASS "$t94_fx/mixed.jsonl" "${t94_o[@]}"
+  t94_check "a placeholder model is unknown" 'GATE UNSATISFIED: unknown model' "$t94_fx/placeholder.jsonl" "${t94_o[@]}"
+  t94_check "an entry in an unknown shape proves nothing" 'GATE UNSATISFIED: unreadable record' "$t94_fx/shape.jsonl" "${t94_o[@]}"
+  t94_check "a review that never finished does not count" 'GATE UNSATISFIED: the review did not finish' "$t94_fx/unfinished.jsonl" "${t94_o[@]}"
+  t94_check "an empty record proves nothing" 'GATE UNSATISFIED: unreadable record' "$t94_fx/empty.jsonl" "${t94_o[@]}"
+  t94_check "a missing record proves nothing" 'GATE UNSATISFIED: unreadable record' "$t94_fx/none.jsonl" "${t94_o[@]}"
+  t94_check "Copilot: a finished cross-family review passes" PASS "$t94_fx/cop/events.jsonl" --call call_R "${t94_o[@]}"
+  t94_check "Copilot: the author's own family is refused" 'GATE UNSATISFIED: same family as the author: claude-opus' "$t94_fx/cop-same" --call call_R "${t94_o[@]}"
+  t94_check "Copilot: a third family that joins mid-run stands" PASS "$t94_fx/cop-switch" --call call_R "${t94_o[@]}"
+  t94_check "Copilot: a nested skill call is refused" 'GATE UNSATISFIED: forbidden call: skill' "$t94_fx/cop-call" --call call_R "${t94_o[@]}"
+  t94_check "Copilot: a missing model is unknown" 'GATE UNSATISFIED: unknown model' "$t94_fx/cop-unknown" --call call_R "${t94_o[@]}"
+  t94_check "Copilot: a dispatch that never completed does not count" 'GATE UNSATISFIED: the review did not finish' "$t94_fx/cop-unfinished" --call call_R "${t94_o[@]}"
+  t94_check "Copilot: a truncated record proves nothing" 'GATE UNSATISFIED: unreadable record' "$t94_fx/cop-cut" --call call_R "${t94_o[@]}"
+  t94_check "Copilot: a resumed dispatch without an answer does not count" 'GATE UNSATISFIED: the review did not finish' "$t94_fx/cop-resumed" --call call_R "${t94_o[@]}"
+  t94_check "Copilot: a placeholder model is unknown" 'GATE UNSATISFIED: unknown model' "$t94_fx/cop-placeholder" --call call_R "${t94_o[@]}"
+  t94_check "a preview vote may come from the author's own family" PASS --vote "$t94_fx/same.jsonl"
+  t94_check "Copilot: the closing event of the dispatch keeps the review finished" PASS "$t94_fx/cop-closed" --call call_R "${t94_o[@]}"
+  t94_check "Copilot: a tool call without a name proves nothing" 'GATE UNSATISFIED: unreadable record' "$t94_fx/cop-nameless" --call call_R "${t94_o[@]}"
+  t94_check "a preview vote by two models is refused" 'GATE UNSATISFIED: a vote needs one model' --vote "$t94_fx/mixed.jsonl"
+  t94_check "a preview vote still needs a finished answer" 'GATE UNSATISFIED: the review did not finish' --vote "$t94_fx/unfinished.jsonl"
+  t94_check "a preview vote still refuses a delegated call" 'GATE UNSATISFIED: forbidden call: Agent' --vote "$t94_fx/s/subagents/agent-r.jsonl"
+  t94_check "Copilot: another dispatch id proves nothing" 'GATE UNSATISFIED: unreadable record' "$t94_fx/cop" --call call_NONE "${t94_o[@]}"
+  case_err=""
+  t94_out=$(bash "$t94_v" "$t94_fx/s/subagents/agent-r.jsonl" "${t94_o[@]}" 2>&1)
+  case "$t94_out" in *'models: gpt-6.3-astra'*'families: gpt'*'child: gemini-4-neon'*) ;; *) case_err="$case_err report:'$(printf '%s' "$t94_out" | tr '\n' ' ')'" ;; esac
+  t94_out=$(bash "$t94_v" --models "$t94_fx/switch.jsonl" 2>&1) || case_err="$case_err models-exit"
+  [ "$t94_out" = "$(printf 'gpt-6.3-astra | gpt\nus.anthropic.claude-opus-5-5 | claude-opus')" ] || case_err="$case_err models:'$(printf '%s' "$t94_out" | tr '\n' ' ')'"
+  bash "$t94_v" --models "$t94_fx/cut.jsonl" >/dev/null 2>&1 && case_err="$case_err models-from-a-cut-record"
+  bash "$t94_v" "$t94_fx/valid.jsonl" >/dev/null 2>&1; [ $? = 2 ] || case_err="$case_err no-author-family-accepted"
+  bash "$t94_v" "$t94_fx/valid.jsonl" --author-family UNKNOWN >/dev/null 2>&1; [ $? = 2 ] || case_err="$case_err unknown-author-family-accepted"
+  bash "$t94_v" --vote "$t94_fx/valid.jsonl" "${t94_o[@]}" >/dev/null 2>&1; [ $? = 2 ] || case_err="$case_err vote-with-author-family-accepted"
+  bash "$t94_v" "$t94_fx/cop" "${t94_o[@]}" >/dev/null 2>&1; [ $? = 2 ] || case_err="$case_err copilot-without-call-accepted"
+  installer_result "T94 the report names models, families, and child records; --models lists an author's record; missing arguments are refused"
+fi
+
+# ---------------------------------------------------------------- T95
+# v6.12.0 rule text, one home per rule: label|file|section heading|clause. Each
+# clause must stand in its own section, exactly once in the framework, and
+# removing it must trip exactly its own label. `!` marks wording that must stay
+# gone from the whole file.
+t95_check() { # root; prints missing labels, or `ok <n>` after every mutation held
+  python3 - "$1" <<'T95_PY'
+import pathlib, sys
+root = pathlib.Path(sys.argv[1])
+B, R = "skills/fc-build-or-fix/", "skills/fc-build-or-fix/reference/"
+PATHS = {"bof": B + "SKILL.md", "gates": R + "gates-and-dispatch.md", "prov": R + "gate-provenance.md",
+         "run": R + "run-discipline.md", "small": R + "smallest-change.md", "checks": R + "checks.md",
+         "ci": R + "ci-changes.md", "vote": R + "preview-vote.md", "complex": R + "complex-track.md",
+         "ship": "skills/fc-ship/SKILL.md", "qa": "agents/fc-qa-code.md", "pm": "agents/fc-pm.md",
+         "designer": "agents/fc-designer.md", "hook": "hooks/routing.json"}
+RULES = """
+light-row|bof|## Step 1 — pick a track|| **Light** | Small, reversible runtime or config change; known cause; one obvious fix | none | 1 |
+light-limits|bof|## Step 1 — pick a track|**Light** takes only the runtime and config changes from that list, never a user-visible interface.
+light-announce|bof|## Step 1 — pick a track|Select it yourself and announce it in one line.
+light-escalate|bof|## Step 1 — pick a track|Coupling, doubt, or a design choice moves it to Standard.
+light-test|bof|### Light|Write the failing test, watch it fail, make the fix per
+light-suite|bof|### Light|Run the full suite and paste its output.
+light-review|bof|### Light|Dispatch `feature-crew:fc-qa-code` once in one-clue mode, with the request as the spec
+light-skips|bof|### Light|No approval, research, panel, questions, spec, or designer.
+faster-may|bof|## Step 1 — pick a track|"Faster" may drop research, the panel, and optional dispatches, and move eligible work to Light; name in one line what you dropped.
+faster-never|bof|## Step 1 — pick a track|It never drops the failing test, the cross-family review, verification evidence, or CI on the exact head.
+follow-recheck|bof|## Step 1 — pick a track|Pick the track again when this step rules out the current one, or when the request is a new subsystem, security or data-integrity work, or larger than the current work.
+follow-lines|bof|## Step 1 — pick a track|Otherwise write three lines before the first edit: what will change; what the user loses or what gets worse, or "nothing"; and the one open choice with your recommendation, which autonomy decides and records.
+follow-same|bof|## Step 1 — pick a track|The tests, the full suite, and the review stay the same; one that removes or weakens a check gets the spec audit first.
+follow-hook|hook||Size a follow-up to running work there too.
+weaken-list|bof|## Step 1 — pick a track|removing, skipping, narrowing, or weakening a test, check, gate, or review
+weaken-not|bof|## Step 1 — pick a track|An expectation updated for approved behavior does not count.
+weaken-audit|gates|## Cross-family audit at hard gates|A spec, or a later change to it such as a follow-up, that removes or weakens a check lists each one and what still covers it. The auditor verifies that list in the code before the edit, on every track.
+verify-vote|vote|## Vote|Check each vote's record with `verify-review.sh --vote <record>`
+judge-by-blocking|bof|### Standard|Judge each finding by the blocking rule in *One-clue mode*: fix what blocks; accept the rest with a reason.
+ui-dispatch-small|bof|### Standard|For a new screen, layout, or interaction (gate 2), dispatch `feature-crew:fc-designer` in brief mode
+ui-evidence|bof|## Hard gates|The question carries the preview file or the rendered output itself, never only a description, and shows the everyday screen before and after beside the new state; captured terminal output counts.
+ui-record|bof|## Hard gates|The gate record names that file or output; without it, no production edit.
+ui-small|bof|## Hard gates|A text or row change inside an existing layout needs only this output, from a throwaway copy, and the normal review: no brief, options, critique, or vote.
+ui-small-autonomy|bof|## Hard gates|Under autonomy, record your own approval of it.
+ui-full|bof|## Hard gates|A new screen, layout, or interaction, or doubt about which it is, takes every step.
+ui-preview-everyday|designer|## Brief mode|the everyday screen before and after the change
+vote-scope|vote|# Preview vote|only when a new screen, layout, or interaction is built under autonomy
+gate4-base|bof|## Hard gates|or every failure is proven to exist on the base commit per [reference/checks.md](reference/checks.md)
+pm-gate4|pm|## User override|They may not waive verification evidence and the suite rule (hard gate 4), spec compliance, or Complex Tech Lead approval.
+review-blocks|gates|## One-clue mode|A finding blocks when a normal user on a supported setup would meet it, or when it is a security or data-loss problem or an unmet or untested requirement.
+review-accept|gates|## One-clue mode|The dispatcher may accept any other finding with one line of reason in the gate record and the PR.
+review-later|gates|## One-clue mode|A later round gets the accepted list and only the new diff.
+review-last|gates|## One-clue mode|The third round is the last: a finding that still blocks stops the work and goes to the user, and never passes.
+qa-blocks|qa|## Rules|**CRITICAL** = it blocks: a bug that a normal user on a supported setup would meet, or a security, data-loss, or spec gap.
+qa-accepted|qa|## Rules|Do not raise a finding from the accepted list again.
+qa-light|qa|# QA Code Quality Reviewer|**Light track** — the request is the spec; check it and the quality.
+helper-folder|gates|## Dispatch rules|Name a scratch folder of its own in every dispatch; the agent may delete only inside it.
+helper-silent|gates|## Dispatch rules|Check any dispatch that has been silent for 10 minutes.
+verify-first|gates|## Cross-family audit at hard gates|No verdict counts before [verify-review.sh](../../../scripts/verify-review.sh) prints `PASS` for it against every author family (`--vote` for a preview vote).
+verify-usage|prov|## Read the record|`verify-review.sh <record> --author-family <family>`
+verify-copilot|prov|## Copilot CLI record|`verify-review.sh <events.jsonl> --call <toolCallId> --author-family <family>`
+cost-script|gates|## Cost telemetry|[cost-report.sh](../../../scripts/cost-report.sh)
+cost-never-blocks|gates|## Cost telemetry|What it cannot read becomes `?`; a missing cost never blocks.
+steps-listed|run|## Checkpoint|When the track starts, list its remaining required steps, through `/fc-ship` and `/fc-clean`, and mark each done, not needed, or skipped, with a reason.
+steps-allowed|run|## Checkpoint|Only a step that the user or a rule lets you drop may be skipped: a hard gate or required review marked skipped, or a step without a mark, blocks the done claim.
+steps-told|run|## Checkpoint|Tell the user about a skip when it happens.
+report-skipped|run|## Change size|End every final report with one line, `Skipped:` (each skipped step, or "none") and `Not checked:`
+product-run|run|## Runtime proof|Before a release, or when several parts merge into one branch, also run the built, packaged product once on each supported system CI offers, through its main user actions, with one time measurement against the previous release.
+load-checks|run|## Failing checks|When a test fails or generated cases are your evidence, load [checks.md](checks.md).
+load-ci|run|## Failing checks|Only when the diff touches CI workflow files, load [ci-changes.md](ci-changes.md) and paste it into the review dispatch.
+issue-target|run|## Filing issues|Name the target repository in one line first; if the conversation fits more than one, ask.
+issue-search|run|## Filing issues|Search open and recently closed issues, and add evidence to a match instead of filing.
+issue-recheck|run|## Filing issues|Search again right after filing; if two match, keep the lower number and close only the one this session opened.
+issue-hook|hook||Before filing an issue, name its repository (ask if two fit) and search for duplicates.
+sibling-search|small|## Complete, not lazy|When a change adds, renames, or removes a named thing (a job, key, flag, file, or command), search the whole repository for that name and for its siblings in the same list, and run every test that mentions them.
+delete-list|small|## Broad deletion|show a grouped list before the first deletion: what goes and how each group was proven unused, and what stays although it looks unused.
+delete-ask|small|## Broad deletion|Ask about groups that no tool can prove unused, such as legal, packaging, and contributor files.
+delete-autonomy|small|## Broad deletion|Under autonomy, delete only what is proven unused and report the rest.
+delete-named|small|## Broad deletion|A file the user named needs no list.
+red-base|checks|## The suite already fails|run the failing tests on the base commit in a separate worktree
+red-valid|checks|## The suite already fails|The comparison counts only if both sides built and report how many tests ran; otherwise it proves nothing and blocks.
+red-compare|checks|## The suite already fails|Compare each failure's name and reason.
+red-repeat|checks|## The suite already fails|Repeat a test that fails on one side only on both sides, over many seeds where it takes them, before you call it new or old.
+red-new|checks|## The suite already fails|New failures block.
+red-report|checks|## The suite already fails|List the old ones in the PR and the final report and offer to file them; never call the suite green, and required CI checks still have to pass.
+flake-cause|checks|## A failure that comes and goes|A pass in another run is not an explanation.
+flake-look|checks|## A failure that comes and goes|search earlier failed runs for the same signature and read the code path it shows
+flake-unexplained|checks|## A failure that comes and goes|Without a cause, say "unexplained", never "flake", and offer to file it.
+flake-blocks|checks|## A failure that comes and goes|It blocks the merge if the change could have caused it; otherwise name it in the report.
+gen-report|checks|## Generated cases|the number of distinct cases, not iterations; proof that the check fails on a known or planted bug; and one line on what the generator cannot produce.
+gen-repeat|checks|## Generated cases|A generator that repeats itself backs no done claim.
+gen-extend|checks|## Generated cases|When a review finds a shape the generator missed, extend the generator until it reproduces the bug, then fix it.
+ci-setup|ci|# CI changes|Compare the shell, environment variables, machine type, architecture, working directory, and conditions of every moved step.
+ci-differences|ci|# CI changes|Each difference is deliberate and written down.
+ci-visible|ci|# CI changes|A merged job does not hide a later failure, and no condition skips a check silently.
+ci-proof|ci|# CI changes|Local tests of a workflow file prove nothing about the hosted run; wait for one.
+ci-speed|ci|# CI changes|Claim a speedup only from the time and cost of real runs before and after.
+ship-close|ship|## 1 — Authorize|Closing a pull request or issue, or cancelling a run, that this task did not create needs its own approval; its own superseded runs it may cancel.
+ship-finish|ship|## 1 — Authorize|"No open pull requests" means finish them: closing one unmerged is a different outcome, so ask.
+ship-leave|ship|## 1 — Authorize|Under autonomy leave it open, or merge it when the goal covers that, and report it.
+ship-early|ship|## 2 — Push|An early push, only when the user prefers one, needs the name search of [smallest-change.md](../fc-build-or-fix/reference/smallest-change.md) with the tests it finds, lint, and the tests of the changed code to pass; report what has not run yet.
+ship-early-not-done|ship|## 2 — Push|It is never a done claim: the merge still needs the full suite or green CI on the exact reviewed head.
+ship-preflight|ship|## 2 — Push|`bash <scripts>/ci-watch.sh --preflight`
+ship-preflight-ask|ship|## 2 — Push|tell the user about every `warn:` line and ask them to check the Actions tab
+ship-expect|ship|## 3 — Watch CI|Name every workflow this push must start, from each file's triggers and filters
+ship-only-passed|ship|## 4 — Read the outcome|Only `passed` allows a merge or a tag.
+ship-no-ci|ship|## 4 — Read the outcome|`no-ci`, and `none-expected` once you have confirmed it, ship on the local suite.
+ship-not-started|ship|## 4 — Read the outcome|`not-started` is neither a pass nor "no checks"
+ship-product|ship|## 7 — Release|run the whole product once as *Runtime proof* in [run-discipline.md](../fc-build-or-fix/reference/run-discipline.md) says
+ship-unrelated|ship|## 5 — Failure|A failure that `checks.md` lets pass still needs green required checks on the exact reviewed head.
+ship-flake|ship|## 5 — Failure|Before calling a failure a flake, follow [checks.md](../fc-build-or-fix/reference/checks.md).
+ship-method|ship|## 6 — Merge|the repository's written rule; else `--merge` when the PR carries a merge commit that brings in another repository's history; else `--squash`, or a method GitHub allows when it forbids that.
+ship-method-report|ship|## 6 — Merge|Name the method and its reason in the report.
+ship-keep-merge|ship|## 6 — Merge|A PR whose merge commit must survive is updated with `git merge origin/<base>` and a plain push instead, never a rebase.
+ship-cost|ship|## 6 — Merge|`bash <scripts>/cost-report.sh --pr <pr> <session record>`
+ship-post-merge|ship|## 6 — Merge|`bash <scripts>/ci-watch.sh --ref <base> --head <merge-commit> --expect <file>`
+ship-release-watch|ship|## 7 — Release|`bash <scripts>/ci-watch.sh --ref <tag> --head <merge-commit> --expect <file>`
+!no-polling|ship||No custom polling script
+!no-loops|ship||No loops.
+!always-squash|ship||gh pr merge <pr> --squash
+!gh-watch|ship||gh pr checks <pr> --watch
+!jq-models|prov||jq -r
+"""
+rules = [r.split("|", 3) for r in RULES.strip().splitlines()]
+texts = {}
+for key, path in PATHS.items():
+    try: texts[key] = (root / path).read_text(encoding="utf-8")
+    except OSError: texts[key] = ""
+def section(text, heading):
+    if not heading: return text
+    level, out, on = heading.split(" ")[0], [], False
+    for line in text.splitlines():
+        if line == heading: on = True; continue
+        if on and line.startswith("#") and len(line.split(" ")[0]) <= max(len(level), 2): break
+        if on: out.append(line)
+    return "\n".join(out)
+def missing(texts):
+    bad = []
+    for label, key, heading, clause in rules:
+        if label.startswith("!"):
+            if clause in texts[key]: bad.append(label)
+        elif clause not in section(texts[key], heading): bad.append(label)
+    return bad
+bad = missing(texts)
+framework = "\n".join(p.read_text(encoding="utf-8") for d in ("agents", "skills") for p in sorted((root / d).rglob("*.md")))
+for label, key, _, clause in rules:
+    if key != "hook" and not label.startswith("!") and framework.count(clause) > 1: bad.append(f"stated-twice:{label}")
+if bad: print(" ".join(bad)); sys.exit(1)
+for label, key, _, clause in rules:
+    changed = dict(texts, **{key: texts[key] + "\n" + clause if label.startswith("!") else texts[key].replace(clause, "")})
+    got = missing(changed)
+    if got != [label]: print(f"mutation:{label}:{','.join(got) or 'survived'}"); sys.exit(1)
+print(f"ok {len(rules)}")
+T95_PY
+}
+if ! command -v python3 >/dev/null 2>&1; then skip "T95 v6.12.0 rules (python3 unavailable)"
+else
+  t95_out=$(t95_check . 2>&1)
+  case "$t95_out" in
+    'ok '*) ok "T95 v6.12.0 rules: ${t95_out#ok } clauses in their own sections, stated once, each caught by its own removal mutation" ;;
+    *) bad "T95 v6.12.0 rules" "issues: $t95_out" ;;
+  esac
+fi
+
+# ---------------------------------------------------------------- T96
+# The three scripts run from an installed copy (#120): the plugin cache holds
+# the whole repository, so each link from a skill must resolve there, from a
+# path with a space and from another working directory.
+case_err=""
+t96_root=$(mktemp -d)
+CLEANUP_PATHS+=("$t96_root")
+t96_home="$t96_root/plugin cache/feature-crew"; mkdir -p "$t96_home" "$t96_root/elsewhere"
+cp -R skills scripts agents hooks "$t96_home/"
+t96_run() { # wanted exit, label, command...
+  local want=$1 label=$2 rc=0; shift 2
+  (cd "$t96_root/elsewhere" && "$@") > "$t96_root/out" 2>&1 || rc=$?
+  [ "$rc" = "$want" ] || case_err="$case_err $label:exit-$rc:$(head -1 "$t96_root/out")"
+}
+for t96_link in "skills/fc-ship/SKILL.md ci-watch.sh ../../scripts" "skills/fc-ship/SKILL.md cost-report.sh ../../scripts" \
+    "skills/fc-build-or-fix/reference/gates-and-dispatch.md verify-review.sh ../../../scripts" \
+    "skills/fc-build-or-fix/reference/gates-and-dispatch.md cost-report.sh ../../../scripts"; do
+  read -r t96_doc t96_script t96_rel <<< "$t96_link"
+  grep -qF "]($t96_rel/$t96_script)" "$t96_home/$t96_doc" || case_err="$case_err no-link:$t96_doc:$t96_script"
+  [ -f "$t96_home/$(dirname "$t96_doc")/$t96_rel/$t96_script" ] || case_err="$case_err dead-link:$t96_doc:$t96_script"
+done
+t96_run 2 watch bash "$t96_home/skills/fc-ship/../../scripts/ci-watch.sh"
+grep -q '^usage: ci-watch.sh' "$t96_root/out" || case_err="$case_err watch-no-usage"
+t96_run 0 cost bash "$t96_home/skills/fc-ship/../../scripts/cost-report.sh" --line "$t88_fx/copilot"
+grep -q '^Cost: 2 dispatches' "$t96_root/out" || case_err="$case_err cost-no-line"
+t96_run 0 verify bash "$t96_home/skills/fc-build-or-fix/reference/../../../scripts/verify-review.sh" "$t94_fx/valid.jsonl" --author-family claude-opus
+grep -qF "the skills' scripts run from the install\" scripts_run" scripts/check-hosts.sh || case_err="$case_err real-installs-unchecked"
+installer_result "T96 the scripts run from an installed plugin copy, through the links the skills carry"
 
 echo
 if [ "$SKIP" -gt 0 ]; then

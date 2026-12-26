@@ -1,6 +1,6 @@
 # Design check
 
-Loaded by `/fc-build-or-fix` for every Standard or Complex design; paste it into the architect's task. Keep it fast: one second opinion, one comparison, no loops.
+Loaded by `/fc-build-or-fix` for every Standard or Complex design; paste it into the architect's task. One second opinion, one comparison, no loops.
 
 ## Both directions
 

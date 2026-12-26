@@ -5,7 +5,7 @@ description: Updates the installed Feature-Crew plugin to the latest version in 
 
 # fc-update
 
-Updates the plugin through each CLI's own plugin commands. It never copies, edits, or deletes files.
+Updates the plugin through each CLI's own plugin commands. It never copies, edits, or deletes files, changes CLI settings, or installs Feature-Crew where it is missing.
 
 ## Flow
 
@@ -18,13 +18,3 @@ Updates the plugin through each CLI's own plugin commands. It never copies, edit
 7. Remind the user to start a new session, or run `/reload-plugins` in Claude Code.
 
 Any error stops the flow; report the command and its output.
-
-## What this never does
-
-- Delete, copy, or edit a file, including the plugin cache.
-- Change CLI settings or install Feature-Crew where it is not installed.
-
-## Related skills
-
-- Changing Feature-Crew itself → `/fc-build-or-fix`
-- First-time install → the README's quick start, no skill needed

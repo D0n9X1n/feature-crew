@@ -10,7 +10,7 @@ Reviews something that already exists. Read-only by policy: do not edit files or
 
 ## 1 — Establish the artifact
 
-Identify exactly what is under review and pin its boundaries.
+Pin exactly what is under review.
 
 | Artifact | Boundary |
 |---|---|
@@ -20,11 +20,11 @@ Identify exactly what is under review and pin its boundaries.
 | Spec or plan | the file, plus the requirement it claims to satisfy |
 | Shortcut ledger | `git grep -nE '(#|//|/[*]|--|;)[[:space:]]*shortcut:'`; one row per marker with its limit and trigger, tagged `no-trigger` when it names none |
 
-Read the artifact yourself. A description of a change is not the change.
+Read the artifact yourself.
 
 ## 2 — Pick lenses
 
-Two or three, matched to the artifact. More lenses produce longer reports, not better ones.
+Two or three, matched to the artifact.
 
 - **Correctness** — does it do what it claims? Off-by-one, null paths, error handling, race conditions. For a changed data contract, apply the downstream-reader check in [QA code](../../agents/fc-qa-code.md).
 - **Spec compliance** — every stated requirement implemented and tested? Anything built that nobody asked for?
@@ -47,11 +47,4 @@ End with `Verdict:`, then `Not checked:` naming anything material you could not 
 
 ## Rules
 
-- Do not manufacture findings. "This is clean" is a valid, useful result.
-- Verify claims against the code; a developer's report is a claim, not evidence.
-- Say when you could not verify something rather than assuming it works.
-
-## Related skills
-
-- No artifact, just a decision → `/fc-second-opinion`
-- Fixing what this finds → `/fc-build-or-fix`
+- Do not manufacture findings; "this is clean" is a valid result.

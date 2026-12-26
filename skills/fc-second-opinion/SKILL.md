@@ -6,21 +6,19 @@ disallowed-tools: Write Edit NotebookEdit
 
 # fc-second-opinion
 
-Attacks a position. Inverts the usual review bias: a model asked to "review this" tends to bless a plausible-looking answer, so here the burden of proof runs the other way. Before every dispatch (`Agent`, or Copilot `task`) or verdict here, load [gates-and-dispatch.md](../fc-build-or-fix/reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge.
+Attacks a position: the burden of proof is on the claim. Before every dispatch (`Agent`, or Copilot `task`) or verdict here, load [gates-and-dispatch.md](../fc-build-or-fix/reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge.
 
 Read-only by policy: do not edit files or mutate repository state through any tool, including shell commands or refuters. Frontmatter removes `Write`, `Edit`, and `NotebookEdit` only for the turn that loads the skill. Bash and PowerShell remain write-capable when available; the confirmation reply clears those frontmatter settings, not this policy. Reapply the policy after replies and include it in every refuter prompt; never rely on the loading turn's model for later dispatches.
 
-**This is not a substitute for a hard gate.** The cross-family audits inside `/fc-build-or-fix` are mandatory and automatic; this skill is opt-in, for calls the pipeline is not touching. Never substitute a `/fc-second-opinion` verdict for a required gate audit — if it could stand in, the mandatory gate would quietly become optional.
+**This is not a substitute for a hard gate.** It is opt-in; the audits inside `/fc-build-or-fix` stay mandatory.
 
 ## 1 — State the claim
 
-Write the claim as one falsifiable sentence, and confirm it with the user before spending dispatches. "Postgres over SQLite here" is not yet a claim — "Postgres is the right store because we need concurrent writers within 6 months" is.
+Write the claim as one falsifiable sentence, and confirm it with the user before spending dispatches. Say "Postgres is the right store because we need concurrent writers within 6 months", not "Postgres over SQLite".
 
 ## 2 — Steelman
 
-Before any criticism, state the strongest honest case **for** the claim. Not a strawman you can knock down — the version its best advocate would recognize.
-
-An attack on a weakened version of the argument is worthless, and skipping this step is how contrarianism becomes theater.
+Before any criticism, state the strongest honest case **for** the claim. Use the version its best advocate would recognize.
 
 ## 3 — Refute
 
@@ -30,23 +28,18 @@ Dispatch **2–3 subagents**, each with a distinct lens (correctness · cost/com
 
 ## 4 — Verdict
 
-- **SURVIVES** — majority could not refute. State the load-bearing assumption they all named. It is the thing to watch.
-- **REFUTED** — majority refuted. Give the strongest single scenario, not all of them.
+- **SURVIVES** — majority could not refute. State the load-bearing assumption they all named.
+- **REFUTED** — majority refuted. Give the strongest single scenario.
 - **SPLIT** — reviewers disagree. Report the disagreement plainly; do not average it into false confidence.
 
 Then one line on what would change the verdict.
 
 ## Caps
 
-- **Max 3 refuters.** Fewer when a lens does not apply — a smaller panel is honest, padding it is not.
+- **Max 3 refuters.** Fewer when a lens does not apply.
 - **One round.** No re-litigating after the user responds.
-- If no family outside the author's is reachable, run no refuter from the author's family, and say so. Distinct lenses may share a qualifying family; do not shrink the panel merely for that.
+- If no family outside the author's is reachable, run no refuter from the author's family, and say so.
 
 ## Known limitation
 
-Refute-by-default trades false approval for false rejection. It will sometimes kill a good idea by constructing an unlikely failure scenario. Weigh the verdict as evidence, not as a decision — and read the scenario, not just the label.
-
-## Related skills
-
-- A concrete artifact to review → `/fc-review`
-- Alternatives instead of a verdict → `/fc-brainstorm`
+Refute-by-default sometimes rejects a good idea over an unlikely scenario. Read the scenario, and treat the verdict as evidence, not a decision.
