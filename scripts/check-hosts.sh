@@ -35,7 +35,19 @@ for p in mine:
     where = p.get("installPath") or p.get("rootPath") or os.path.join(home, ".copilot/installed-plugins/feature-crew/feature-crew")
     n = len(glob.glob(os.path.join(glob.escape(where), "skills/fc-*/SKILL.md")))
     if n != want:
-        sys.exit(f"{where} holds {n} of {want} skills")' "$1" "$want"
+        sys.exit(f"{where} holds {n} of {want} skills")
+    print(where)' "$1" "$want" > "$tmp/where"
+}
+scripts_run() { # the skills call these by path, so they must start from the installed copy
+  local where out want_line
+  [ -s "$tmp/where" ] || { echo "no enabled install to run them from"; return 1; }
+  while IFS= read -r where; do
+    out="$(cd / && { bash "$where/scripts/ci-watch.sh"; bash "$where/scripts/cost-report.sh" --line "$tmp/none"
+      bash "$where/scripts/verify-review.sh" "$tmp/none" --author-family x; } 2>&1 || true)"
+    for want_line in 'usage: ci-watch.sh' 'Cost: ' 'GATE UNSATISFIED'; do
+      printf '%s\n' "$out" | grep "^$want_line" || { printf '%s\n%s\n' "no '$want_line' from $where" "$out"; return 1; }
+    done
+  done < "$tmp/where"
 }
 
 for cli in claude copilot; do
@@ -45,6 +57,7 @@ for cli in claude copilot; do
   step "$cli: add this checkout as a marketplace" isolated "$home" "$cli" plugin marketplace add "$root"
   step "$cli: install the plugin" isolated "$home" "$cli" plugin install feature-crew@feature-crew
   step "$cli: enabled with all $want skills" usable "$home" "$tmp" "$cli"
+  step "$cli: the skills' scripts run from the install" scripts_run
 
   # A repository that carries only the settings file, set up as the wiki says.
   repo="$tmp/$cli-repo"; home="$tmp/$cli-project"

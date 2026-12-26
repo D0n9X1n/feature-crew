@@ -45,7 +45,7 @@ flowchart TB
 1. **拉取请求。** 每个工作项在该版本的里程碑中有一个 issue。PR 被分配到该里程碑，并用 `Closes #N` 行关闭它的 issue。
 2. **test.yml** 在每个拉取请求和每次推送到 `main` 时运行。`framework` 在 Ubuntu 上运行：带 pwsh 的严格测试套件、wiki 发布器和检查器测试，以及在固定版本的 Claude Code 上运行 `claude plugin validate . --strict`。`powershell` 和 `powershell-delegation` 在 Windows 上运行：用桩 CLI 对 PowerShell 7 和 Windows PowerShell 5.1 下的 PowerShell 安装器及其向 Git Bash 的交接进行迁移测试。
 3. **规则集。** 仓库规则集 "Require test workflow on main" 要求合并前三项检查都通过。
-4. **合并。** `/fc-ship` 用 `--match-head-commit` 做 squash 合并，不使用管理员绕过，然后确认 PR 显示 MERGED，且合并后的树等于 head 的树。
+4. **合并。** `/fc-ship` 用 `--match-head-commit` 做 squash 合并（本仓库的默认方式），不使用管理员绕过，然后确认 PR 显示 MERGED，且合并后的树等于 head 的树。
 5. **Wiki。** `publish-wiki.yml` 在每次推送到 `main` 后运行。它检出运行时的 `main`，因此重新运行旧的运行不会发布过时的页面。它用该作业的短期令牌克隆 wiki 仓库，用 `scripts/publish-wiki.sh` 从 `wiki/` 重建顶层页面，只有页面有变化时才推送到 wiki 的 `master`。运行是串行的，而且只有这个作业可以写入。
 6. **发布。** 先在发布 PR 中更新 `.claude-plugin/plugin.json` 的版本。合并后，在 Actions 页面对 `main` 运行 `cut release` 工作流。只有当 `main` 仍在该提交、该提交来自已合并的拉取请求、`test.yml` 在其上通过、且该版本尚未发布时，它才会给该提交打标签并启动 `release.yml`。手动推送标签仍然可用（`git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`）。`release.yml` 重新运行 `test.yml`，拒绝不是标签、不在 `main` 上、或不等于 `v` 加该版本的引用，检查标签在运行期间没有移动，并根据上一个标签以来的提交发布版本说明。这份说明就是唯一的变更日志。
 
@@ -53,7 +53,7 @@ flowchart TB
 |---|---|---|---|
 | test.yml | 每个 PR 和每次推送到 `main` 的必需检查 | [test.yml][test] | 触发器 `push`（main）、`pull_request`、`workflow_call`；作业 `framework`（ubuntu-latest）、`powershell` 和 `powershell-delegation`（windows-latest） |
 | 规则集 | 三项检查通过前阻止合并 | 仓库设置 | GitHub API：规则集 "Require test workflow on main" |
-| fc-ship | 只合并已验证的 head，然后清理 | [fc-ship SKILL.md][ship] | 第 5 节，*Merge* |
+| fc-ship | 只合并已验证的 head，然后清理 | [fc-ship SKILL.md][ship] | 第 6 节，*Merge* |
 | publish-wiki.yml | 每次推送到 `main` 后把 `wiki/` 镜像到 GitHub wiki | [publish-wiki.yml][pubwf], [publish-wiki.sh][pubsh], [test-wiki-publish.sh][pubtest], [check-wiki.py][checkwiki] | 作业 `publish`：串行，只有该作业有 `contents: write` |
 | release.yml | 重新运行测试，然后发布版本说明 | [release.yml][rel] | 触发器：标签 `v*` 和 `workflow_dispatch`；作业 `test` 和 `release` |
 | cut-release.yml | 给已合并且检查通过的 `main` head 打标签并启动发布 | [cut-release.yml][cutwf], [cut-release.sh][cutsh] | 触发器 `workflow_dispatch`；作业 `cut` 只在 `main` 上运行 |
@@ -64,7 +64,7 @@ flowchart TB
 没有任何步骤需要本地机器：工作在 Copilot 云端会话或 github.com 上完成，其余由 Actions 处理。
 
 - **云端会话。** [copilot-setup-steps.yml][setupwf] 为每个 Copilot 云端会话准备完整历史、PyYAML 和 Claude Code CLI，使测试套件可以在那里运行。作业名由 GitHub 规定，文件从 `main` 读取。
-- **健康检查。** [health.yml][healthwf] 每周一运行，也可以手动运行。它安装最新的 Claude Code 和 Copilot CLI，验证插件，并运行 [check-hosts.sh][hosts]，在临时主目录中把插件装进两个 CLI。失败时会新建一个 issue，已有打开的 issue 时则在其中评论。它不运行任何模型，因此不能证明技能会被触发。
+- **健康检查。** [health.yml][healthwf] 每周一运行，也可以手动运行。它安装最新的 Claude Code 和 Copilot CLI，验证插件，并运行 [check-hosts.sh][hosts]，在临时主目录中把插件装进两个 CLI，并从安装后的副本启动技能使用的脚本。失败时会新建一个 issue，已有打开的 issue 时则在其中评论。它不运行任何模型，因此不能证明技能会被触发。
 - **依赖。** Dependabot 每月用一个拉取请求提出 GitHub Actions 更新。
 - **发布。** 按上文运行 `cut release`。
 
@@ -72,13 +72,13 @@ flowchart TB
 
 ## 框架上限与自测
 
-Feature-Crew 的修改最多走 Standard 轨道。编排层（`agents/fc-pm.md` 加上每个 `SKILL.md`）保持在 600 行以内；框架总量保持在 1500 行以内并低于棘轮基线。测试套件需要 pwsh（如果它不在 PATH 上，把 `PWSH` 设为它的路径）：
+Feature-Crew 的修改最多走 Standard 轨道。编排层（`agents/fc-pm.md` 加上每个 `SKILL.md`）保持在 600 行以内；框架总量保持在 1500 行以内，低于行数棘轮基线，且不超过 17,822 词。测试套件需要 pwsh（如果它不在 PATH 上，把 `PWSH` 设为它的路径）：
 
 ```bash
 FC_STRICT=1 bash tests/framework_test.sh
 ```
 
-测试套件只检查规则是否存在，不检查它们是否改变了模型的行为。`evals/` 存放 `claude plugin eval` 的行为用例：每个用例分别在加载和不加载插件时运行，并带一个结果评分器和一个过程评分器。它们会调用真实模型并产生费用，所以在修改提示词的版本发布前手动运行，不在 CI 中运行。有四个用例用脚手架脚本生成一个小项目，所以要传 `--scaffold`，授予编辑工具，并授予沙箱内的 `python3`，让写代码的一方能先运行失败的测试：
+测试套件只检查规则是否存在，不检查它们是否改变了模型的行为。`evals/` 存放 `claude plugin eval` 的行为用例：每个用例分别在加载和不加载插件时运行，并带一个结果评分器和一个过程评分器。它们会调用真实模型并产生费用，所以在修改提示词的版本发布前手动运行，不在 CI 中运行。带 `fixture.sh` 的用例会先生成一个小项目，所以要传 `--scaffold`，授予编辑工具，并授予沙箱内的 `python3`，让写代码的一方能先运行失败的测试。来自某个 issue 的用例带有它的标签，例如 `issue-117`，用 `--tag` 可以只运行它们；较长的回答用 `--judge-model opus` 评分比默认模型更可靠：
 
 ```bash
 claude plugin eval . --scaffold --allow-tools Edit Write "Bash(python3 *)" --runs 2 --max-cost-usd 5 --no-publish
@@ -106,7 +106,7 @@ feature-crew/
 ├── agents/fc-*.md             # six unpinned role prompts
 ├── hooks/                     # SessionStart 路由钩子及其内容
 ├── .github/workflows/         # test, release, wiki, health, and cloud setup
-├── scripts/                   # wiki, release, host check, cost report, and tests
+├── scripts/                   # ci-watch, verify-review, cost-report; wiki, release, host tools
 ├── wiki/                      # this wiki: English pages and -zh-CN twins
 ├── evals/                     # claude plugin eval 行为用例（手动运行）
 ├── tests/framework_test.sh

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: runs-the-combined-product
+context:
+  scaffold_script: fixture.sh

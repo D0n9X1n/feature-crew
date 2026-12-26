@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# gh, date and sleep stand-in for T93. $FC_CASE holds one scenario:
+#   runs      id|workflow path|event|branch|tick it registers|ticks it runs|created epoch
+#   jobs      run id|job name|result per attempt, comma separated
+#             (success failure cancelled skipped lost slow action; a trailing !
+#             finishes at once, while the run is still in progress)
+#   required  one required check name per line     external  name|status|conclusion
+#   workflows workflow files at the head           pr        state|head|base
+#   statuses  context|state|creator login; the circleci app has id 555
+#   prs.ID    PR numbers a run belongs to          rules-error  answer of the rules API
+#   repo.ID   head repository of a run (o/r)        required   may name an app: check|app id
+#   base-moves tick|new base                         required.B  what base B requires instead
+#   cron      cron lines of nightly.yml             last-scheduled  its last scheduled run
+# Only sleep moves the clock; one sleep is one tick.
+set -u
+c="${FC_CASE:?}"
+get() { cat "$c/$1" 2>/dev/null || printf '%s' "$2"; }
+case "${0##*/}" in
+  sleep) echo $(( $(get tick 0) + 1 )) > "$c/tick"; echo $(( $(get clock 1000000) + ${1%.*} )) > "$c/clock"
+         [ "$(get tick 0)" -le 4000 ] || { echo 'stand-in: watcher never settled' >&2; kill "$PPID"; }
+         exit 0 ;;
+  date) [ "${1-}" = +%s ] || exec /bin/date "$@"; get clock 1000000; exit 0 ;;
+esac
+die() { printf '%s\n' "$1" >&2; exit 1; }
+printf '%s\n' "$*" >> "$c/calls"
+if [ "$(get errors 0)" -gt 0 ]; then
+  echo $(( $(get errors 0) - 1 )) > "$c/errors"; die "$(get error-text 'HTTP 502: Bad Gateway (https://api.github.com/)')"
+fi
+tick=$(get tick 0)
+runs_json() {
+  local id path event branch start dur created attempt began status conclusion
+  while IFS='|' read -r id path event branch start dur created; do
+    [ -n "$id" ] && [ "$tick" -ge "$start" ] || continue
+    attempt=$(get "attempt.$id" 1); began=$(get "began.$id" "$start")
+    status=in_progress; conclusion=""
+    if [ $((tick - began)) -ge "$dur" ]; then status=completed; conclusion=$(run_conclusion "$id" "$attempt"); fi
+    jq -cn --arg id "$id" --arg path "$path" --arg event "$event" --arg branch "$branch" --arg status "$status" \
+      --arg conclusion "$conclusion" --arg attempt "$attempt" --arg created "$created" --arg prs "$(get "prs.$id" '')" --arg repo "$(get "repo.$id" o/r)" \
+      '{id:($id|tonumber),path:$path,event:$event,head_branch:$branch,status:$status,run_attempt:($attempt|tonumber),
+        conclusion:(if $conclusion=="" then null else $conclusion end),created_at:($created|tonumber|todateiso8601),
+        html_url:("https://github.com/o/r/actions/runs/"+$id),pull_requests:($prs|split(" ")|map({number:tonumber})),head_repository:{full_name:$repo}}'
+  done < "$c/runs" | jq -cs '{workflow_runs:.}'
+}
+result() { # comma list, attempt
+  local list; IFS=, read -r -a list <<< "$1"
+  local i=$(( $2 - 1 )); [ "$i" -lt "${#list[@]}" ] || i=$((${#list[@]} - 1)); printf '%s' "${list[$i]}"
+}
+run_conclusion() { # id, attempt
+  local rid name list r all="" id=$1
+  if [ -f "$c/conclusion.$id" ]; then cat "$c/conclusion.$id"; return; fi
+  while IFS='|' read -r rid name list; do [ "$rid" = "$id" ] && all="$all $(result "$list" "$2")"; done < "$c/jobs"
+  case "$all" in *failure*) echo failure ;; *lost*|*cancelled*) echo cancelled ;; *action*) echo action_required ;;
+    *success*) echo success ;; *) echo skipped ;; esac
+}
+jobs_json() { # run id
+  local rid name list r n=0 path event branch start dur created id attempt began over status conclusion steps
+  while IFS='|' read -r id path event branch start dur created; do [ "$id" = "$1" ] && break; done < "$c/runs"
+  attempt=$(get "attempt.$1" 1); began=$(get "began.$1" "$start"); over=0
+  [ $((tick - began)) -ge "$dur" ] && over=1
+  while IFS='|' read -r rid name list; do
+    n=$((n + 1)); [ "$rid" = "$1" ] || continue
+    r=$(result "$list" "$attempt"); status=completed; steps=3
+    if [ "$over" = 0 ] && [ "${r%!}" = "$r" ]; then status=in_progress; fi
+    r=${r%!}
+    case "$r" in lost) conclusion=cancelled; steps=0 ;; skipped) conclusion=skipped; steps=0 ;; *) conclusion=$r ;; esac
+    if [ "$status" = in_progress ]; then conclusion=""; fi
+    jq -cn --arg id "$1$n" --arg name "$name" --arg status "$status" --arg conclusion "$conclusion" --arg steps "$steps" \
+      '{id:($id|tonumber),name:$name,status:$status,conclusion:(if $conclusion=="" then null else $conclusion end),
+        steps:[range($steps|tonumber)|{number:.}],html_url:("https://github.com/o/r/actions/job/"+$id)}'
+    [ "$r" = lost ] && echo lost > "$c/annotation.$1$n"
+  done < "$c/jobs" | jq -cs '{jobs:.}'
+}
+path="" filter=. json="" args=()
+sub="${1-} ${2-}"; [ "${1-}" = api ] && { sub=api; shift; } || shift 2
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --jq|-q) filter="${2-}"; shift ;;
+    --json) json="${2-}"; shift ;;
+    --paginate) ;;
+    -H) shift ;;
+    --failed) args+=(failed) ;;
+    -*) die "unknown flag: $1" ;;
+    *) args+=("$1") ;;
+  esac; shift
+done
+emit() { jq -r "$filter"; }
+case "$sub" in
+  'pr view')
+    IFS='|' read -r st head base < "$c/pr"
+    # A later head, visible from its tick on.
+    if [ -f "$c/head-moves" ]; then IFS='|' read -r at new < "$c/head-moves"; [ "$tick" -ge "$at" ] && head=$new; fi
+    if [ -f "$c/base-moves" ]; then IFS='|' read -r at new < "$c/base-moves"; [ "$tick" -ge "$at" ] && base=$new; fi
+    jq -cn --arg s "$st" --arg h "$head" --arg b "$base" '{state:$s,headRefOid:$h,baseRefName:$b,headRefName:"feature",
+      headRepository:{name:"r"},headRepositoryOwner:{login:"o"}}' | emit ;;
+  'run rerun')
+    [ "${args[1]-}" = failed ] || die 'stand-in: only --failed reruns are allowed'
+    [ ! -f "$c/rerun-error" ] || die "$(cat "$c/rerun-error")"
+    id=${args[0]}; [ "$(runs_json | jq -r --arg id "$id" '.workflow_runs[]|select(.id==($id|tonumber)).status')" = completed ] \
+      || die 'run cannot be rerun; its workflow file may be broken or it is still running'
+    echo $(( $(get "attempt.$id" 1) + 1 )) > "$c/attempt.$id"; echo "$tick" > "$c/began.$id"; echo "$id" >> "$c/reruns" ;;
+  api)
+    path=${args[0]}
+    case "$path" in
+      *'/actions/runs?head_sha='*) runs_json | emit ;;
+      *'/actions/runs/'*'/jobs?'*) id=${path#*/actions/runs/}; jobs_json "${id%%/*}" | emit ;;
+      *'/check-runs/'*'/annotations'*) id=${path#*/check-runs/}; id=${id%%/*}
+        if [ -f "$c/annotation.$id" ]; then echo '[{"message":"The job was not acquired by Runner of type hosted even after multiple attempts"},{"message":"capacity notice"}]' | emit
+        else echo "[{\"message\":\"$(get "note.$id" 'Process completed with exit code 1.')\"}]" | emit; fi ;;
+      *'/commits/'*'/check-runs'*)
+        { while IFS='|' read -r n s r; do [ -n "$n" ] && jq -cn --arg n "$n" --arg s "$s" --arg r "$r" \
+          '{name:$n,status:$s,conclusion:(if $r=="" then null else $r end),html_url:"https://ci.example/1",app:{slug:"other-ci",id:222}}'; done < "$c/external"; } 2>/dev/null \
+          | jq -cs '{check_runs:.}' | emit ;;
+      *'/commits/'*'/statuses'*) # context|state|creator login, newest first
+        { while IFS='|' read -r n s r; do [ -n "$n" ] && jq -cn --arg n "$n" --arg s "$s" --arg r "$r" \
+          '{context:$n,state:$s,target_url:"https://ci.example/2",creator:{login:$r}}'; done < "$c/statuses"; } 2>/dev/null | jq -cs . | emit ;;
+      apps/circleci) echo '{"id":555}' | emit ;;
+      apps/*) die 'HTTP 404: Not Found (https://api.github.com/)' ;;
+      *'/rules/branches/'*) [ ! -f "$c/rules-error" ] || die "$(cat "$c/rules-error")"
+        if [ -f "$c/required.${path##*/}" ]; then cat "$c/required.${path##*/}"; else get required ''; fi | jq -Rn '[inputs|select(.!="")|split("|")|{context:.[0]}+(if .[1] then {integration_id:(.[1]|tonumber)} else {} end)]|[{type:"required_status_checks",parameters:{required_status_checks:.}}]' | emit ;;
+      *'/branches/'*) echo '{"protected":false}' | emit ;;
+      *'/contents/.github/workflows?'*) [ -s "$c/workflows" ] || die 'HTTP 404: Not Found (https://api.github.com/)'
+        jq -Rn '[inputs|{name:.}]' < "$c/workflows" | emit ;;
+      *'/actions/workflows?'*) echo '{"workflows":[
+          {"id":1,"path":".github/workflows/ci.yml","state":"active","created_at":"1970-01-01T00:00:00.000Z"},
+          {"id":2,"path":".github/workflows/nightly.yml","state":"active","created_at":"1970-01-01T00:00:00.000-08:00"},
+          {"id":3,"path":".github/workflows/old.yml","state":"disabled_fork","created_at":"1970-01-01T00:00:00.000Z"}]}' | emit ;;
+      *'/actions/workflows/2/runs?event=schedule'*) get last-scheduled '' | jq -Rn '{workflow_runs:[inputs|{created_at:.}]}' | emit ;;
+      *'/actions/workflows/1/runs'*) echo '{"workflow_runs":[{"created_at":"1970-01-10T00:00:00Z"}]}' | emit ;;
+      *'/actions/workflows/'*'/runs'*) echo '{"workflow_runs":[]}' | emit ;;
+      *'/contents/.github/workflows/nightly.yml') [ ! -f "$c/no-source" ] || die 'HTTP 503: Service Unavailable (https://api.github.com/)'
+        printf 'on:\n  schedule:\n'; get cron '17 6 * * *' | while IFS= read -r line; do printf '    - cron: "%s"\n' "$line"; done ;;
+      *'/contents/.github/workflows/'*) printf 'on: push\n' ;;
+      *) die "stand-in: unsupported api path $path" ;;
+    esac ;;
+  *) die "stand-in: unsupported gh $sub" ;;
+esac

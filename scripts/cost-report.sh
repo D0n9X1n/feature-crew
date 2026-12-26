@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Print Feature-Crew cost by role for one session, one row per dispatch.
 #
-# Usage: scripts/cost-report.sh <session>
+# Usage: scripts/cost-report.sh [--line | --pr <number>] <session>
 #   Claude Code: ~/.claude/projects/<cwd-slug>/<session-id>.jsonl, or the
 #                <session-id>/ directory beside it (subagents/agent-*.jsonl).
 #   Copilot CLI: ~/.copilot/session-state/<session>/events.jsonl, or its directory.
@@ -15,15 +15,30 @@
 # run inconclusive. The last line sums the run; wall clock is the first to the
 # last record timestamp read. A corrupt record or a path with no records exits
 # non-zero instead of printing a partial table.
+#
+# --line prints only the `Cost:` line for a pull request. What it cannot read
+# becomes ?, and it still exits 0, because a cost figure never blocks a merge.
+# --pr also puts the line in that pull request's body, replacing an earlier one.
 set -euo pipefail
-[ $# -eq 1 ] || { echo "usage: $0 <session .jsonl, session dir, or Copilot events.jsonl>" >&2; exit 2; }
-exec python3 -I - "$1" <<'PY'
+LINE=0 PR=""
+case "${1-}" in
+  --line) LINE=1; shift ;;
+  --pr) LINE=1; PR=${2-}; [ -n "$PR" ] || { echo "$0: --pr needs a number" >&2; exit 2; }; shift 2 ;;
+esac
+[ $# -eq 1 ] || { echo "usage: $0 [--line | --pr <number>] <session .jsonl, session dir, or Copilot events.jsonl>" >&2; exit 2; }
+report() {
+  python3 -I - "$1" "$LINE" <<'PY'
 import glob, json, os, sys
 from datetime import datetime
 
-path = sys.argv[1]
+path, line_only = sys.argv[1], sys.argv[2] == "1"
 COLS = ["role", "alias", "models", "resumed", "input", "output", "cache_read", "cache_write", "total"]
 stamps = []
+
+def cost_line(count, tokens, minutes, models):
+    if isinstance(tokens, int):
+        tokens = f"{tokens / 1e6:.1f}M" if tokens >= 999500 else f"{round(tokens / 1000)}k" if tokens >= 1000 else tokens
+    print(f"Cost: {count} dispatches, ~{tokens} dispatch tokens, ~{minutes} min wall-clock, models: {models}")
 
 def die(msg):
     print(f"cost-report: {msg}", file=sys.stderr)
@@ -169,12 +184,26 @@ else:
     die(f"{path}: no session records found")
 
 rows, count, dispatch_total, main_total, unknown = result
+wall = round((max(stamps) - min(stamps)).total_seconds()) if stamps else "?"
+if line_only:
+    models = dict.fromkeys(m for r in rows if r[0] != "main" for m in r[2].split("+"))
+    cost_line(count, "?" if dispatch_total is None else dispatch_total,
+              "?" if wall == "?" else round(wall / 60), " + ".join(models) or "none")
+    sys.exit(0)
 print("\t".join(COLS))
 for r in rows:
     print("\t".join(r))
-wall = round((max(stamps) - min(stamps)).total_seconds()) if stamps else "?"
 print("\t".join(["run", f"dispatches={count}",
                  f"dispatch_total={'?' if dispatch_total is None else dispatch_total}",
                  f"main_total={main_total}", f"wall_clock_s={wall}",
                  f"status={'inconclusive' if unknown or wall == '?' else 'conclusive'}"]))
 PY
+}
+[ "$LINE" = 1 ] || { report "$1"; exit; }
+line=$(report "$1") || line='Cost: ? dispatches, ~? dispatch tokens, ~? min wall-clock, models: ?'
+printf '%s\n' "$line"
+[ -n "$PR" ] || exit 0
+if ! body=$(gh pr view "$PR" --json body --jq .body) \
+  || ! printf '%s\n\n%s\n' "$(printf '%s\n' "$body" | sed '/^Cost: [0-9?]* dispatches, ~[0-9.kM?]* dispatch tokens, ~[0-9?]* min wall-clock, models: /d')" "$line" | gh pr edit "$PR" --body-file - >/dev/null; then
+  echo "cost-report: could not update pull request $PR; add the line by hand" >&2
+fi

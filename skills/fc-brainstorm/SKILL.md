@@ -5,7 +5,7 @@ description: Generates genuinely different approaches to a problem using a panel
 
 # fc-brainstorm
 
-Explores the solution space before committing to it: returns the approaches and a recommendation to a calling flow, or, invoked directly, produces an approved spec. Before every dispatch (`Agent`, or Copilot `task`) or verdict here, load [gates-and-dispatch.md](../fc-build-or-fix/reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge.
+Returns the approaches and a recommendation to a calling flow, or, invoked directly, produces an approved spec. Before every dispatch (`Agent`, or Copilot `task`) or verdict here, load [gates-and-dispatch.md](../fc-build-or-fix/reference/gates-and-dispatch.md) unless its full text is in your context now; if it cannot be loaded, do not dispatch or judge.
 
 ## 1 — Frame
 
@@ -17,7 +17,7 @@ If another flow invoked this skill, do not grill: list the missing requirement i
 
 ## 2 — Panel
 
-Dispatch **3 subagents in parallel**, each pinned to exactly one stance. Never send the same prompt three times — identical prompts return three shades of one idea. The stance is the whole mechanic; do not add a persona or biography.
+Dispatch **3 subagents in parallel**, each pinned to exactly one stance. Never send the same prompt three times, and add no persona.
 
 Default stances:
 
@@ -37,13 +37,13 @@ Paste the survey's prior-art table into every panel prompt; each approach cites 
 
 Before showing anything, compare the three. If two approaches differ only in wording, or all three converge on the same shape, **re-dispatch once** as a single round of up to three replacement workers with sharper stances and at least one deliberately unconventional angle. Report that you did.
 
-Convergence is a real result when it happens after a genuine re-spawn — say so plainly instead of manufacturing a third option.
+If they still converge, say so instead of manufacturing a third option.
 
 ## 4 — Converge
 
 Present the approaches in a comparison table, then **recommend one**. The recommendation must be opinionated and carry a concrete hedge condition: "X, unless <specific observable>, in which case Y."
 
-"It depends" is not an answer. If it genuinely depends, name the observable it depends on and which way each value points.
+"It depends" is not an answer: name the observable it depends on.
 
 If an approach needs a stated requirement relaxed, show its trade-off row from [industry-survey.md](../fc-build-or-fix/reference/industry-survey.md); the user decides it.
 

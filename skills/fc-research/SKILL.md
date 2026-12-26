@@ -17,17 +17,17 @@ Append this suffix to every worker prompt in Phases 1, 2 and 3, including any re
 
 ## Phase 1 — search, parallel
 
-Decompose the topic into **distinct angles** first. Three agents on one query is three copies of one answer. Prefer `Explore` for direct search; it has no `Agent` tool. Pick each search worker's model by *Cheaper workers* in `gates-and-dispatch.md`. Where a search needs other tools, use a profile excluding `Agent` when available; the no-delegation suffix remains mandatory for every worker.
+Decompose the topic into **distinct angles** first. Prefer `Explore` for direct search; it has no `Agent` tool. Pick each search worker's model by *Cheaper workers* in `gates-and-dispatch.md`. Where a search needs other tools, use a profile excluding `Agent` when available; the no-delegation suffix remains mandatory for every worker.
 
 Typical angles:
 
-- **Codebase** — `Explore` agent, specific search terms and file globs.
+- **Codebase** — `Explore`, with search terms and file globs.
 - **Web/docs** — prefer `Explore` when it exposes WebSearch/WebFetch; otherwise a search-capable profile as above. Apply the source rules in [industry-survey.md](../fc-build-or-fix/reference/industry-survey.md).
-- **Adjacent context** — related systems, prior art, history via git log, changelogs, ADRs.
+- **Adjacent context** — related systems, prior art, git history, ADRs.
 
 Reserve one dispatch each for synthesis and validation before search; the default budget leaves at most three search workers. Dispatch them in one message, parallel tool calls. Give each this prompt, followed by the mandatory Worker boundary suffix:
 
-> Return raw findings only. Each finding: a 1–2 sentence claim and a concrete source — `file:line`, URL, or command output. Do not synthesize, do not recommend. If a search returns nothing relevant, say so explicitly rather than padding. Say when you could not verify something instead of guessing.
+> Return raw findings only. Each finding: a 1–2 sentence claim and a concrete source — `file:line`, URL, or command output. Do not synthesize, do not recommend. If a search returns nothing relevant, say so explicitly rather than padding.
 
 ## Phase 2 — synthesize
 
@@ -64,10 +64,10 @@ Present the synthesis with each claim annotated `[SUPPORTED]` / `[PARTIAL]` / `[
 Cost: <N> dispatches, ~<T> dispatch tokens, ~<M> min wall-clock, models: <recorded models>
 ```
 
-Report any angle that returned nothing — a silent gap reads as coverage.
+Report any angle that returned nothing.
 
 ## Caps
 
-- **Max 5 dispatches** per invocation, counting descendants at any depth, not just top-level calls. Track the total across searches, synthesis, validation and re-dispatches; pause for user approval before any expansion beyond five. If delegation occurs despite the worker rule, count it too and stop further expansion.
+- **Max 5 dispatches** per invocation, counting descendants at any depth, not just top-level calls. Track the total across searches, synthesis, validation and re-dispatches; pause for user approval before any expansion beyond five.
 - **Max 1 revise cycle.**
-- Phase 3 uses the canonical selector; if its gate is unsatisfied, say so instead of validating within one family.
+- If the Phase 3 selector is unsatisfied, say so.

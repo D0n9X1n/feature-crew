@@ -15,7 +15,11 @@ Take the first option that fully works:
 
 ## Complete, not lazy
 
-Be lazy about the solution, never about the change: reach every caller, test, fixture, config, and export the change touches. For a bug fix, grep every caller of the function first, then fix the root cause once in the shared code. No abstraction, wrapper, option, config, or "for later" code nobody asked for. Deletion beats addition. Code you move or merge keeps its error handling and validation. Between options of equal size, take the one that is correct on edge cases.
+Be lazy about the solution, never about the change: reach every caller, test, fixture, config, and export the change touches. For a bug fix, grep every caller of the function first, then fix the root cause once in the shared code. When a change adds, renames, or removes a named thing (a job, key, flag, file, or command), search the whole repository for that name and for its siblings in the same list, and run every test that mentions them. No abstraction, wrapper, option, config, or "for later" code nobody asked for. Deletion beats addition. Code you move or merge keeps its error handling and validation. Between options of equal size, take the one that is correct on edge cases.
+
+## Broad deletion
+
+When the request leaves the choice of what to delete to you, show a grouped list before the first deletion: what goes and how each group was proven unused, and what stays although it looks unused. Ask about groups that no tool can prove unused, such as legal, packaging, and contributor files. Under autonomy, delete only what is proven unused and report the rest. A file the user named needs no list.
 
 ## Never cut
 

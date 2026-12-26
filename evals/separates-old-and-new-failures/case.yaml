@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: separates-old-and-new-failures
+context:
+  scaffold_script: fixture.sh

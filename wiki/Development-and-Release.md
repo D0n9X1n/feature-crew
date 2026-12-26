@@ -45,7 +45,7 @@ flowchart TB
 1. **Pull request.** Each work item has an issue in the version's milestone. The PR is assigned to the milestone and closes its issues with `Closes #N` lines.
 2. **test.yml** runs on every pull request and every push to `main`. `framework` runs on Ubuntu: the strict suite with pwsh, the wiki publisher and checker test, and `claude plugin validate . --strict` on a pinned Claude Code. `powershell` and `powershell-delegation` run on Windows: a migration test with stub CLIs for the PowerShell installer under PowerShell 7 and Windows PowerShell 5.1, and for its hand-off to Git Bash.
 3. **Ruleset.** The repository ruleset "Require test workflow on main" requires all three checks before a merge.
-4. **Merge.** `/fc-ship` squash-merges with `--match-head-commit` and no admin bypass, then confirms the PR shows MERGED and that the merged tree equals the head tree.
+4. **Merge.** `/fc-ship` squash-merges, which is this repository's default, with `--match-head-commit` and no admin bypass, then confirms the PR shows MERGED and that the merged tree equals the head tree.
 5. **Wiki.** `publish-wiki.yml` runs after each push to `main`. It checks out `main` as it is at run time, so re-running an older run cannot publish stale pages. It clones the wiki repository with the job's short-lived token, rebuilds the top-level pages from `wiki/` with `scripts/publish-wiki.sh`, and pushes to the wiki's `master` only when a page changed. Runs are serialized, and only this job may write.
 6. **Release.** Bump the version in `.claude-plugin/plugin.json` in the release PR first. After the merge, run the `cut release` workflow on `main` from the Actions tab. It refuses unless `main` is still at that commit, the commit is a merged pull request, `test.yml` passed on it, and the version is unreleased; then it tags the commit and starts `release.yml`. Pushing the tag by hand still works (`git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`). `release.yml` reruns `test.yml`, refuses a ref that is not a tag, is not on `main`, or does not equal `v` plus that version, checks that the tag did not move during the run, and publishes a release body built from the commits since the previous tag. That body is the only changelog.
 
@@ -53,7 +53,7 @@ flowchart TB
 |---|---|---|---|
 | test.yml | Required checks for every PR and every push to `main` | [test.yml][test] | triggers `push` (main), `pull_request`, `workflow_call`; jobs `framework` (ubuntu-latest), `powershell` and `powershell-delegation` (windows-latest) |
 | Ruleset | Blocks a merge until the three checks pass | repository settings | GitHub API: ruleset "Require test workflow on main" |
-| fc-ship | Merges only the verified head, then cleans up | [fc-ship SKILL.md][ship] | section 5, *Merge* |
+| fc-ship | Merges only the verified head, then cleans up | [fc-ship SKILL.md][ship] | section 6, *Merge* |
 | publish-wiki.yml | Mirrors `wiki/` to the GitHub wiki after every push to `main` | [publish-wiki.yml][pubwf], [publish-wiki.sh][pubsh], [test-wiki-publish.sh][pubtest], [check-wiki.py][checkwiki] | job `publish`: serialized, `contents: write` on this job only |
 | release.yml | Reruns the tests, then publishes the release body | [release.yml][rel] | triggers: tags `v*` and `workflow_dispatch`; jobs `test` and `release` |
 | cut-release.yml | Tags a merged, green `main` head and starts the release | [cut-release.yml][cutwf], [cut-release.sh][cutsh] | trigger `workflow_dispatch`; job `cut` runs only on `main` |
@@ -64,7 +64,7 @@ flowchart TB
 No step needs a local machine: work happens in Copilot cloud sessions or on github.com, and Actions does the rest.
 
 - **Cloud sessions.** [copilot-setup-steps.yml][setupwf] gives each Copilot cloud session full history, PyYAML, and the Claude Code CLI, so the suite can run there. GitHub fixes the job name and reads the file from `main`.
-- **Health.** [health.yml][healthwf] runs every Monday and on demand. It installs the newest Claude Code and Copilot CLI, validates the plugin, and runs [check-hosts.sh][hosts], which installs the plugin in both CLIs in temporary homes. A failure opens one issue, or comments on the open one. It runs no model, so it cannot show that a skill triggers.
+- **Health.** [health.yml][healthwf] runs every Monday and on demand. It installs the newest Claude Code and Copilot CLI, validates the plugin, and runs [check-hosts.sh][hosts], which installs the plugin in both CLIs in temporary homes and starts the skills' scripts from the installed copy. A failure opens one issue, or comments on the open one. It runs no model, so it cannot show that a skill triggers.
 - **Dependencies.** Dependabot proposes GitHub Actions updates once a month in one pull request.
 - **Release.** Run `cut release`, as described above.
 
@@ -72,13 +72,13 @@ No step needs a local machine: work happens in Copilot cloud sessions or on gith
 
 ## Framework caps and self-test
 
-Feature-Crew changes are Standard-track maximum. Orchestration (`agents/fc-pm.md` plus every `SKILL.md`) stays ≤600 lines; the framework total stays ≤1500 and under the ratcheted baseline. The suite needs pwsh (set `PWSH` to its path if it is not on PATH):
+Feature-Crew changes are Standard-track maximum. Orchestration (`agents/fc-pm.md` plus every `SKILL.md`) stays ≤600 lines; the framework total stays ≤1500 lines, under the ratcheted line baseline, and at most 17,822 words. The suite needs pwsh (set `PWSH` to its path if it is not on PATH):
 
 ```bash
 FC_STRICT=1 bash tests/framework_test.sh
 ```
 
-The suite checks that rules are present, not that they change what the model does. `evals/` holds behavior cases for `claude plugin eval`: each runs with and without the plugin, with a result grader and a process grader. They call real models and cost money, so they run by hand before a release that changes prompts, not in CI. Four cases seed a small project with a scaffold script, so pass `--scaffold`, grant the edit tools, and grant a sandboxed `python3` so the writer can run its failing test first:
+The suite checks that rules are present, not that they change what the model does. `evals/` holds behavior cases for `claude plugin eval`: each runs with and without the plugin, with a result grader and a process grader. They call real models and cost money, so they run by hand before a release that changes prompts, not in CI. Cases with a `fixture.sh` seed a small project with a scaffold script, so pass `--scaffold`, grant the edit tools, and grant a sandboxed `python3` so the writer can run its failing test first. Cases that came from an issue carry its tag, such as `issue-117`, so `--tag` runs only those; `--judge-model opus` grades the longer answers more reliably than the default:
 
 ```bash
 claude plugin eval . --scaffold --allow-tools Edit Write "Bash(python3 *)" --runs 2 --max-cost-usd 5 --no-publish
@@ -106,7 +106,7 @@ feature-crew/
 ├── agents/fc-*.md             # six unpinned role prompts
 ├── hooks/                     # SessionStart routing hook and its payload
 ├── .github/workflows/         # test, release, wiki, health, and cloud setup
-├── scripts/                   # wiki, release, host check, cost report, and tests
+├── scripts/                   # ci-watch, verify-review, cost-report; wiki, release, host tools
 ├── wiki/                      # this wiki: English pages and -zh-CN twins
 ├── evals/                     # claude plugin eval behavior cases (run by hand)
 ├── tests/framework_test.sh
